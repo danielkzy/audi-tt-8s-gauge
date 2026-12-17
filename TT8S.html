@@ -35,6 +35,9 @@ h2{font-size:16px;font-weight:650}.row{border-top:1px solid var(--line);min-heig
 button{font:inherit;font-weight:600;font-size:14px;border:1px solid #424955;min-height:46px;padding:10px 14px;border-radius:11px;background:#22262c;color:var(--fg);cursor:pointer}
 button:disabled{opacity:.54;cursor:default}button:enabled:hover{filter:brightness(1.15)}button:focus-visible,summary:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
 .primary button:first-child{background:var(--warm);border-color:transparent;color:#261605;flex:1}
+#inspect{margin-top:9px;width:100%;background:transparent}
+#report{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--warm);font-size:14px;line-height:1.5;overflow-wrap:anywhere;background:var(--bg)}
+#report.error{border-color:#ff9988;color:#ffb4a8}
 .hint,.records p,details p{font-size:13px;color:var(--fine);line-height:1.5}.hint{min-height:39px;margin:12px 1px 0}.hint.error{color:#ffb4a8}
 .records{margin-top:16px;padding:16px 18px}.records p{margin-top:4px}
 details{margin-top:16px;border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:500}details p{max-width:80ch;margin:10px 0}
@@ -70,7 +73,9 @@ footer{border-top:1px solid var(--line);padding:16px 0;color:#9098a3;font-size:1
     <text x="180" y="268" id="speed">—</text>
     <text x="180" y="288" class="speed-unit">km/h</text>
   </svg>
-  <div class="primary"><button id="connect">Connect BLE adapter</button><button id="demo">Run demo</button></div>
+  <div class="primary"><button id="connect">Connect to car</button><button id="demo">Run demo</button></div>
+  <button id="inspect">Check adapter only</button>
+  <div id="report" role="status" hidden></div>
   <div class="hint" role="status" id="notice">Sample readings. Connect only while parked, with the round display disconnected.</div>
 </section>
 <section class="data" aria-label="Live channels">
@@ -87,12 +92,14 @@ footer{border-top:1px solid var(--line);padding:16px 0;color:#9098a3;font-size:1
 </section>
 <details>
 <summary>Set up the adapter and save readings</summary>
+<p>For a bench check, leave the adapter out of the car and first confirm that it supports USB-only power. Select Check adapter only to read the Bluetooth adapter ID and protocol. This check leaves the settings alone, sends no engine requests and disconnects. A reported protocol is not a live vehicle test.</p>
+<p>Connect to car selects protocol 6, which some adapters remember. Confirm the firmware supports 11-bit CAN at 500 kbps first. Keep the TVS protection fitted. Do not power the adapter from both USB and the car unless the seller confirms this is supported.</p>
 <p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
 <p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
 <p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
 <p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
 </details>
-<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.1</span></footer>
+<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.2</span></footer>
 </main>
 <script>/* TT 8S | single source of truth for SkyGauge profiles and the offline logger. */
 'use strict';
@@ -174,9 +181,36 @@ const TT = (() => {
   const init = ['ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0'];
   const blocks=['00','20','40'];
   const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...channels.map(c=>'01'+c.pid)]);
+  const infoCommands=new Set(['ATI','ATDPN']);
   function allow(cmd) {
     if (!commands.has(cmd)) throw new Error('Command outside the fixed read list');
     return cmd+'\r';
+  }
+  function allowInfo(cmd) {
+    if (!infoCommands.has(cmd)) throw new Error('Adapter inspection permits only ATI and ATDPN');
+    return cmd+'\r';
+  }
+  // Inspect only the adapter. Do not issue a reset, a protocol selection or an OBD query.
+  async function inspectAdapter(ask) {
+    const answer=async cmd=>{
+      const reply=await ask(cmd);
+      const lines=reply.split(/[\r\n>]+/).map(s=>s.trim())
+        .filter(s=>s && s.toUpperCase().replace(/\s/g,'')!==cmd);
+      return lines.length===1 && /^[\x20-\x7e]{1,64}$/.test(lines[0]) ? lines[0] : '';
+    };
+    const identity=await answer('ATI');
+    if (!identity || /^(?:\?|OK|ERROR|NO DATA|STOPPED)$/i.test(identity))
+      throw new Error('No clear adapter ID from ATI. Check the BLE firmware and power supply.');
+    const value=(await answer('ATDPN')).toUpperCase();
+    const protocol=/^A?[0-9ABC]$/.test(value) ? value : null;
+    let detail='Protocol unavailable. Ask the seller about protocol 6.';
+    if (protocol==='6' || protocol==='A6')
+      detail='Reports 11-bit CAN at 500 kbps. Vehicle connection untested.';
+    else if (protocol==='0' || protocol==='A0')
+      detail='Automatic selection. No CAN speed confirmed.';
+    else if (protocol)
+      detail='Different protocol selected. Check protocol 6 support before connecting to the TT.';
+    return {identity,protocol,detail};
   }
   // ATH1 with automatic CAN formatting: 7E8, single-frame length, 41, PID, payload.
   // Ignore echoes, other ECUs and truncated replies. Never use an arbitrary first match.
@@ -235,13 +269,15 @@ const TT = (() => {
     const head='source,utc,elapsed_ms,pid_hex,channel,value,unit,data_hex';
     return [head,...rows.map(r=>r.join(','))].join('\r\n')+'\r\n';
   }
-  return {channels,first,byPid,profile,decode,allow,parse,bitmap,discover,fresh,pressure,toCSV};
+  return {channels,first,byPid,profile,decode,allow,allowInfo,inspectAdapter,parse,bitmap,discover,fresh,pressure,toCSV};
 })();
 if (typeof module!=='undefined') module.exports=TT;
 </script>
 <script>'use strict';
 // A serial ELM link over one BLE service. No code runs until a manual connect.
-const createLink = (core, onEnd) => {
+const createLink = (core, onEnd, mode='vehicle') => {
+  if (!['vehicle','inspect'].includes(mode)) throw new Error('Unknown adapter operation');
+  const allowedCommand=mode==='inspect' ? core.allowInfo : core.allow;
   const services=[0xfff0,0x18f0,0xff12];
   let device, rx, tx, pending, buffer='', closed=false;
   const decoder=new TextDecoder();
@@ -271,7 +307,7 @@ const createLink = (core, onEnd) => {
     buffer='';
   }
   function ask(command) {
-    const data=new TextEncoder().encode(core.allow(command));
+    const data=new TextEncoder().encode(allowedCommand(command));
     if (closed || pending || !tx) throw new Error('ELM link unavailable or busy');
     buffer='';
     return new Promise((resolve,reject)=>{
@@ -310,7 +346,7 @@ const createLink = (core, onEnd) => {
     rx.addEventListener('characteristicvaluechanged',receive);
     await rx.startNotifications();
     check();
-    return core.discover(ask);
+    return mode==='inspect' ? core.inspectAdapter(ask) : core.discover(ask);
   }
   return {connect,ask,close};
 };
@@ -385,7 +421,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     }
   }
   let samples={}, counts={}, rows=[], state='preview', source='demo';
-  let start=0, duration=0, link=null, demoTimer=null, unsaved=false;
+  let start=0, duration=0, link=null, inspection=null, demoTimer=null, unsaved=false;
   const now=()=>performance.now();
   const running=()=>['live','pairing','demo'].includes(state);
   const ready=()=>TT.channels.filter(c=>(counts[c.pid]||0)>=2);
@@ -398,7 +434,8 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     const labels={preview:'Demo data',demo:'Demo running',pairing:'Connecting',live:'Live · OBD',stopped:'Stopped'};
     $('mode').className='status '+(kind || (s==='live'?'live':s==='stopped'?'idle':''));
     $('mode').textContent=labels[s];
-    $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect BLE adapter';
+    $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect to car';
+    $('inspect').disabled=running();
     $('demo').disabled=(s==='pairing'||s==='live');
     $('demo').textContent=s==='demo'?'Stop demo':'Run demo';
     show(notice,kind);
@@ -451,6 +488,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
   function reset(next) {
     if (rows.length && source==='live' && unsaved && !confirm('Discard unsaved live samples and start a new session?')) return false;
     if (demoTimer!==null) clearInterval(demoTimer);
+    $('report').hidden=true;
     demoTimer=null;
     start=now();duration=0;source=next;rows=[];counts={};samples={};unsaved=false;
     return true;
@@ -464,6 +502,43 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     old?.close();
     setState('stopped',message,kind);
   }
+  // This path never switches into live mode or clears a previous log.
+  function endInspection(message,error=false) {
+    const old=inspection;
+    inspection=null;
+    old?.close();
+    $('report').hidden=false;
+    $('report').className=error?'error':'';
+    $('report').textContent=message;
+    $('inspect').textContent='Check adapter only';
+    $('connect').disabled=false;
+    $('demo').disabled=false;
+  }
+  $('inspect').onclick=async()=>{
+    if (running()) return;
+    if (inspection) return endInspection('Adapter check cancelled.');
+    if (!navigator.bluetooth || !window.isSecureContext)
+      return endInspection('Bluetooth unavailable here. Open the saved page in a supported Chrome context.',true);
+    $('connect').disabled=true;
+    $('demo').disabled=true;
+    $('inspect').textContent='Cancel check';
+    $('report').hidden=false;
+    $('report').className='';
+    $('report').textContent='Select your BLE OBD adapter. Checking its ID and protocol only.';
+    const active=createLink(TT,err=>{
+      if (inspection===active) endInspection(err?.message||'Adapter disconnected.',true);
+    },'inspect');
+    inspection=active;
+    try {
+      const result=await active.connect(navigator.bluetooth);
+      if (inspection!==active) return;
+      const {identity,protocol,detail}=result;
+      endInspection('ID · '+identity+'  /  Protocol · '+(protocol??'unknown')+'. '+detail+' Disconnected.');
+    } catch(err) {
+      if (inspection===active)
+        endInspection(err.name==='NotFoundError'?'No adapter selected.':err.message,true);
+    }
+  };
   $('demo').onclick=()=>{
     if(state==='demo') return stop('Demo stopped. You can save the simulated CSV below.');
     if(!reset('demo')) return;
@@ -512,7 +587,10 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
   window.addEventListener('beforeunload',event=>{
     if(source==='live' && unsaved) { event.preventDefault(); event.returnValue=true; }
   });
-  window.addEventListener('pagehide',()=>{ if(running()) stop('Paused. Reconnect to start again.'); });
+  window.addEventListener('pagehide',()=>{
+    if(inspection) endInspection('Adapter check stopped.');
+    if(running()) stop('Paused. Reconnect to start again.');
+  });
   demo(true);render();
   setInterval(()=>{if(running()) render();},250);
 })();

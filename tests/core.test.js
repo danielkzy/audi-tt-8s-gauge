@@ -124,3 +124,45 @@ test('CSV labels synthetic values and preserves raw bytes',()=>{
   assert.equal(csv.trim().split('\r\n').length,2);
   assert.ok(csv.includes('demo,')&&csv.includes(',0x3120'));
 });
+
+test('bench transport cannot send vehicle, reset, protocol change or multi-line commands',()=>{
+  for (const c of ['ATI','ATDPN']) {
+    assert.equal(tt.allowInfo(c),c+'\r');
+    assert.throws(()=>tt.allow(c));
+  }
+  for (const c of ['ATSP6','ATZ','ATSH7E0','ATD','0100','ATI\r0100','ATDPN\n','',null,...tt.channels.map(c=>'01'+c.pid)])
+    assert.throws(()=>tt.allowInfo(c));
+  assert.throws(()=>createLink(tt,()=>{},'other'));
+});
+test('inspection distinguishes auto, reported protocol 6, unsupported and conflicting settings',async()=>{
+  for(const [raw,expected,label] of [['A0','A0',/Automatic/],['0','0',/Automatic/],
+    ['6','6',/500 kbps/],['a6','A6',/500 kbps/],['A7','A7',/Different/],
+    ['? ',null,/unavailable/],['OK',null,/unavailable/],['6\r7',null,/unavailable/]]) {
+    const sent=[];
+    const data=await tt.inspectAdapter(async cmd=>{
+      sent.push(cmd); return cmd==='ATI' ? 'ATI\rELM327 v1.5\r>' : 'AT DPN\r'+raw+'\r>';
+    });
+    assert.equal(data.identity,'ELM327 v1.5');
+    assert.equal(data.protocol,expected);
+    assert.match(data.detail,label);
+    assert.deepEqual(sent,['ATI','ATDPN']);
+  }
+});
+test('ambiguous adapter identification stops after one request',async()=>{
+  for (const identity of ['ATI\r?\r>','\r','OK','NO DATA','ELM\rBOOT','x'.repeat(65)]) {
+    const sent=[];
+    await assert.rejects(tt.inspectAdapter(async cmd=>{sent.push(cmd);return identity;}),/adapter ID/);
+    assert.deepEqual(sent,['ATI']);
+  }
+});
+test('seller GPIO mapping belongs to the C3 only and cannot override TT protocol 6',()=>{
+  const hw=require('../hardware/obd-c3.json');
+  assert.equal(hw.target,'esp32c3');
+  assert.equal(require('../firmware/upstream.json').target,'esp32s3');
+  assert.deepEqual([hw.can.rx_gpio,hw.can.tx_gpio,hw.supply_sense.gpio,hw.button.gpio,hw.led.gpio],[6,7,3,9,8]);
+  assert.equal(hw.can.seller_spec_bps,1000000);
+  assert.equal(hw.can.as_shipped_bps,null);
+  assert.equal(hw.supply_sense.vin_divided_by,10);
+  assert.equal(hw.supply_sense.tvs_default_fitted,true);
+  for(const name of ['first','extended','matched']) assert.equal(tt.profile(tt.first,name).bus.proto,6);
+});

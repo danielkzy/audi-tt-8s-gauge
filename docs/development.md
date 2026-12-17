@@ -11,6 +11,7 @@ This repository holds the TT profiles, a standalone offline demo and optional BL
 | `app/ui.js`, `app/style.css`, `app/index.template.html` | Screen, mode separation and downloads |
 | `tools/generate.js` | Produces both JSON profiles and the self-contained HTML |
 | `firmware/` | Pinned revision and build settings for the V3 screen only |
+| `hardware/obd-c3.json` | Seller-specified C3 wiring and distinct unknown firmware fields. No runtime overrides |
 | `tests/` | Node tests, simulated BLE and component tests, C harness for the upstream compiler |
 
 Change source files, then regenerate and test.
@@ -21,7 +22,7 @@ node tools/generate.js --check
 node --test tests/core.test.js tests/page.test.js
 ```
 
-The BLE logger requests only the advertised Mode 01 PIDs in its fixed list. Setup commands affect the adapter session. The polling loop sends one query at a time with a 100 ms minimum gap. Readings are asynchronous. Live mode drops an optional signal after three consecutive misses and stops on repeated loss of engine data. Timings are conservative test values. No rates are guaranteed. The gauge firmware uses its own serial scheduler.
+The [adapter check](adapter.md) has its own allowlist for `ATI` and `ATDPN` and cannot enter the polling loop. The BLE logger requests only the advertised Mode 01 PIDs in its fixed list. Setup commands affect the adapter settings. Some ELM implementations save the protocol selected by `ATSP6`. The polling loop sends one query at a time with a 100 ms minimum gap. Readings are asynchronous. Live mode drops an optional signal after three consecutive misses and stops on repeated loss of engine data. Timings are conservative test values. No rates are guaranteed. The gauge firmware uses its own serial scheduler.
 
 ## Check the profiles with the actual upstream code
 

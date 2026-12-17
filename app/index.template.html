@@ -34,7 +34,9 @@
     <text x="180" y="268" id="speed">—</text>
     <text x="180" y="288" class="speed-unit">km/h</text>
   </svg>
-  <div class="primary"><button id="connect">Connect BLE adapter</button><button id="demo">Run demo</button></div>
+  <div class="primary"><button id="connect">Connect to car</button><button id="demo">Run demo</button></div>
+  <button id="inspect">Check adapter only</button>
+  <div id="report" role="status" hidden></div>
   <div class="hint" role="status" id="notice">Sample readings. Connect only while parked, with the round display disconnected.</div>
 </section>
 <section class="data" aria-label="Live channels">
@@ -51,12 +53,14 @@
 </section>
 <details>
 <summary>Set up the adapter and save readings</summary>
+<p>For a bench check, leave the adapter out of the car and first confirm that it supports USB-only power. Select Check adapter only to read the Bluetooth adapter ID and protocol. This check leaves the settings alone, sends no engine requests and disconnects. A reported protocol is not a live vehicle test.</p>
+<p>Connect to car selects protocol 6, which some adapters remember. Confirm the firmware supports 11-bit CAN at 500 kbps first. Keep the TVS protection fitted. Do not power the adapter from both USB and the car unless the seller confirms this is supported.</p>
 <p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
 <p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
 <p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
 <p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
 </details>
-<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.1</span></footer>
+<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.2</span></footer>
 </main>
 <script>/*core.js*/</script>
 <script>/*ble.js*/</script>

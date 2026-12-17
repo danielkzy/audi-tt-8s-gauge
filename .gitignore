@@ -18,7 +18,8 @@
 *.trc
 *.key
 *.pem
-OBD_C3.*
+[Oo][Bb][Dd]_[Cc]3.*
+[Oo][Bb][Dd][Cc]3.*
 **/__pycache__/
 .venv/
 .DS_Store

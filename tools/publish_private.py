@@ -11,6 +11,7 @@ FILES = (".gitattributes .gitignore README.md TT8S.html "
          "app/ble.js app/core.js app/ui.js app/index.template.html app/style.css "
          "profiles/tt8s-extended.vehicle.json profiles/tt8s-first.vehicle.json "
          "docs/bring-up.md docs/development.md firmware/sdkconfig.tt-v3 firmware/upstream.json "
+         "docs/adapter.md hardware/obd-c3.json "
          "tests/compile_profiles.c tests/core.test.js tests/page.test.js "
          "tools/build_display.py tools/check_upstream.py tools/generate.js tools/publish_private.py").split()
 

@@ -90,3 +90,36 @@ test('two live responses per channel unlock only a matching subset',async()=>{
   const csv=await downloads[1].data.text();
   assert.ok(csv.includes('live,')&&!csv.includes('demo,'));
 });
+
+test('bench button sends only two BLE identity queries, disconnects and keeps the session intact',async()=>{
+  const attr=new EventTarget(), tx=[];
+  attr.properties={notify:true,write:true};
+  attr.startNotifications=async()=>{};
+  attr.writeValueWithResponse=async data=>{
+    const cmd=new TextDecoder().decode(data);
+    tx.push(cmd);
+    for (const packet of (cmd==='ATI\r'?['ATI\rELM','327 v2.1\r>']:['ATDPN\r','A6\r>'])) {
+      attr.value=new DataView(new TextEncoder().encode(packet).buffer);
+      attr.dispatchEvent(new Event('characteristicvaluechanged'));
+    }
+  };
+  const device=new EventTarget();
+  device.gatt={connected:true,connect:async()=>({getPrimaryService:async()=>({getCharacteristics:async()=>[attr]})}),disconnect(){this.connected=false;}};
+  const {fields:f,tick,downloads}=start({requestDevice:async()=>device});
+  f.demo.onclick();tick();
+  assert.equal(f.inspect.disabled,true);
+  f.demo.onclick();
+  const old=f.info.textContent, pending=f.inspect.onclick();
+  assert.equal(f.connect.disabled,true);
+  await pending;
+  assert.equal(f.connect.disabled,false);
+  assert.equal(f.info.textContent,old);
+  assert.equal(f.matched.disabled,true);
+  assert.equal(f.csv.disabled,false);
+  assert.equal(device.gatt.connected,false);
+  assert.deepEqual(tx,['ATI\r','ATDPN\r']);
+  assert.match(f.report.textContent,/ELM327 v2.1.*A6.*500 kbps/);
+  f.csv.onclick();
+  const csv=await downloads[0].data.text();
+  assert.ok(!csv.includes('ELM')&&!csv.includes('live,'));
+});

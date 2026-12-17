@@ -1,6 +1,8 @@
 'use strict';
 // A serial ELM link over one BLE service. No code runs until a manual connect.
-const createLink = (core, onEnd) => {
+const createLink = (core, onEnd, mode='vehicle') => {
+  if (!['vehicle','inspect'].includes(mode)) throw new Error('Unknown adapter operation');
+  const allowedCommand=mode==='inspect' ? core.allowInfo : core.allow;
   const services=[0xfff0,0x18f0,0xff12];
   let device, rx, tx, pending, buffer='', closed=false;
   const decoder=new TextDecoder();
@@ -30,7 +32,7 @@ const createLink = (core, onEnd) => {
     buffer='';
   }
   function ask(command) {
-    const data=new TextEncoder().encode(core.allow(command));
+    const data=new TextEncoder().encode(allowedCommand(command));
     if (closed || pending || !tx) throw new Error('ELM link unavailable or busy');
     buffer='';
     return new Promise((resolve,reject)=>{
@@ -69,7 +71,7 @@ const createLink = (core, onEnd) => {
     rx.addEventListener('characteristicvaluechanged',receive);
     await rx.startNotifications();
     check();
-    return core.discover(ask);
+    return mode==='inspect' ? core.inspectAdapter(ask) : core.discover(ask);
   }
   return {connect,ask,close};
 };

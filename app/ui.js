@@ -36,7 +36,7 @@
     }
   }
   let samples={}, counts={}, rows=[], state='preview', source='demo';
-  let start=0, duration=0, link=null, demoTimer=null, unsaved=false;
+  let start=0, duration=0, link=null, inspection=null, demoTimer=null, unsaved=false;
   const now=()=>performance.now();
   const running=()=>['live','pairing','demo'].includes(state);
   const ready=()=>TT.channels.filter(c=>(counts[c.pid]||0)>=2);
@@ -49,7 +49,8 @@
     const labels={preview:'Demo data',demo:'Demo running',pairing:'Connecting',live:'Live · OBD',stopped:'Stopped'};
     $('mode').className='status '+(kind || (s==='live'?'live':s==='stopped'?'idle':''));
     $('mode').textContent=labels[s];
-    $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect BLE adapter';
+    $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect to car';
+    $('inspect').disabled=running();
     $('demo').disabled=(s==='pairing'||s==='live');
     $('demo').textContent=s==='demo'?'Stop demo':'Run demo';
     show(notice,kind);
@@ -102,6 +103,7 @@
   function reset(next) {
     if (rows.length && source==='live' && unsaved && !confirm('Discard unsaved live samples and start a new session?')) return false;
     if (demoTimer!==null) clearInterval(demoTimer);
+    $('report').hidden=true;
     demoTimer=null;
     start=now();duration=0;source=next;rows=[];counts={};samples={};unsaved=false;
     return true;
@@ -115,6 +117,43 @@
     old?.close();
     setState('stopped',message,kind);
   }
+  // This path never switches into live mode or clears a previous log.
+  function endInspection(message,error=false) {
+    const old=inspection;
+    inspection=null;
+    old?.close();
+    $('report').hidden=false;
+    $('report').className=error?'error':'';
+    $('report').textContent=message;
+    $('inspect').textContent='Check adapter only';
+    $('connect').disabled=false;
+    $('demo').disabled=false;
+  }
+  $('inspect').onclick=async()=>{
+    if (running()) return;
+    if (inspection) return endInspection('Adapter check cancelled.');
+    if (!navigator.bluetooth || !window.isSecureContext)
+      return endInspection('Bluetooth unavailable here. Open the saved page in a supported Chrome context.',true);
+    $('connect').disabled=true;
+    $('demo').disabled=true;
+    $('inspect').textContent='Cancel check';
+    $('report').hidden=false;
+    $('report').className='';
+    $('report').textContent='Select your BLE OBD adapter. Checking its ID and protocol only.';
+    const active=createLink(TT,err=>{
+      if (inspection===active) endInspection(err?.message||'Adapter disconnected.',true);
+    },'inspect');
+    inspection=active;
+    try {
+      const result=await active.connect(navigator.bluetooth);
+      if (inspection!==active) return;
+      const {identity,protocol,detail}=result;
+      endInspection('ID · '+identity+'  /  Protocol · '+(protocol??'unknown')+'. '+detail+' Disconnected.');
+    } catch(err) {
+      if (inspection===active)
+        endInspection(err.name==='NotFoundError'?'No adapter selected.':err.message,true);
+    }
+  };
   $('demo').onclick=()=>{
     if(state==='demo') return stop('Demo stopped. You can save the simulated CSV below.');
     if(!reset('demo')) return;
@@ -163,7 +202,10 @@
   window.addEventListener('beforeunload',event=>{
     if(source==='live' && unsaved) { event.preventDefault(); event.returnValue=true; }
   });
-  window.addEventListener('pagehide',()=>{ if(running()) stop('Paused. Reconnect to start again.'); });
+  window.addEventListener('pagehide',()=>{
+    if(inspection) endInspection('Adapter check stopped.');
+    if(running()) stop('Paused. Reconnect to start again.');
+  });
   demo(true);render();
   setInterval(()=>{if(running()) render();},250);
 })();

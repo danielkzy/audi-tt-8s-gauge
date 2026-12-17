@@ -7,11 +7,11 @@ This is a companion project for the seller's ESP32-C3 OBD adapter and the ESP32-
 ## Start here
 
 1. Download **[TT8S.html](TT8S.html)** and open the saved file in a browser. Select **Run demo**. The example readings are synthetic. Select **Stop demo** and **Save CSV** to inspect the format. No install, login or network is needed for this test.
-2. When the kit arrives, use the [first connection checklist](docs/bring-up.md). Confirm the C3 firmware, inspect the display version and keep a recovery copy before changing anything.
+2. Review the [C3 board details and bench check](docs/adapter.md). If the seller confirms USB-only operation, leave the C3 unplugged from the car and choose **Check adapter only**. The page reads the adapter ID and current protocol via Bluetooth, then disconnects. Confirm the adapter supports ELM327 BLE protocol 6 before following the [in-car checklist](docs/bring-up.md).
 3. Start with the display as delivered. If it supports SkyGauge vehicle imports, use **[TT 8S First Check](profiles/tt8s-first.vehicle.json)** for RPM and coolant. Import and activation are separate steps on the display. This file is a configuration, never a flash image.
-4. To log on a phone or computer, disconnect the display from the adapter and use **Connect BLE adapter** in the saved page. Live mode needs a compatible ELM327 BLE link and Web Bluetooth. Save the CSV and the automatically matched profile after readings stabilize. Check them before relying on them.
+4. To log on a phone or computer, disconnect the display from the adapter and use **Connect to car** in the saved page. Live mode selects protocol 6 on the adapter and requires Web Bluetooth. Save the CSV and the automatically matched profile after readings stabilize. Check them before relying on them.
 
-**Status** · Host-tested profiles and simulated Bluetooth. The seller's actual board revision, installed software, adapter protocol and readings on this car remain unverified. There is no prebuilt flash image here.
+**Status** · Host-tested profiles and simulated Bluetooth. The [C3 map](hardware/obd-c3.json) records the seller's hardware specifications. The 1 Mbps listing is separate from the 500 kbit/s selected for the TT. The installed firmware, USB-only power, actual board revisions and readings on this car remain unverified. There is no prebuilt flash image here.
 
 ## Choose a profile
 

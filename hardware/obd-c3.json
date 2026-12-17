@@ -1,0 +1,44 @@
+{
+  "target": "esp32c3",
+  "role": "obd_adapter",
+  "evidence": "Seller hardware specification provided by owner. Board and installed firmware unverified.",
+  "programming_connector": "Micro USB",
+  "usb_bridge": null,
+  "usb_vehicle_power_isolation_verified": null,
+  "can": {
+    "transceiver": "SN65HVD230",
+    "logic_volts": 3.3,
+    "rx_gpio": 6,
+    "tx_gpio": 7,
+    "seller_spec_bps": 1000000,
+    "as_shipped_bps": null,
+    "termination_fitted": null,
+    "can_fd": false
+  },
+  "supply_sense": {
+    "gpio": 3,
+    "adc_unit": 1,
+    "channel": 3,
+    "vin_divided_by": 10,
+    "tvs_default_fitted": true,
+    "tvs_part_number": null,
+    "board_max_input_as_shipped_volts": null
+  },
+  "button": {
+    "gpio": 9,
+    "strap": true,
+    "active_level": null
+  },
+  "led": {
+    "gpio": 8,
+    "strap": true,
+    "active_level": null
+  },
+  "specified_resistor_tolerance_percent": 0.1,
+  "factory_firmware": {
+    "version": null,
+    "elm327_ble": null,
+    "protocol_6_support": null,
+    "ble_service_uuid": null
+  }
+}

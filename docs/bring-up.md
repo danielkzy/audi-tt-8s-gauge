@@ -4,11 +4,13 @@
 
 The seller identified the screen as **HW3**. His display reference is [SkyGauge](https://github.com/steveEcode/obd_brz_gauge). The switch in [Kconfig](https://github.com/steveEcode/obd_brz_gauge/blob/1933b81d8d61ec93784f36cdef67cb983c0074f9/main/Kconfig.projbuild) defaults to the V1 Waveshare board. The [V3 definition](https://github.com/steveEcode/obd_brz_gauge/blob/1933b81d8d61ec93784f36cdef67cb983c0074f9/main/bsp_obd_dsp/hw/hw_v3_new.h) uses ST77916, CST816, direct reset pins and no ADS1115. The optional build uses V3 with the SD slot disabled. Check the actual part, flash capacity, PSRAM, USB connection and boot screen first.
 
-Ask the seller for the C3 specification and the exact installed software on both boards. Save privately under `private/` or `backups/`. A TXT or Markdown hardware description is useful for matching the board. It cannot restore the firmware.
+The [C3 hardware specification](adapter.md) is recorded. The seller has yet to confirm the installed software on either board. Keep original vendor files and recovery copies under `private/` or `backups/`. A description of the board cannot restore firmware.
 
-> 请问我这套210元的OBD小板出厂已刷好支持BLE的ELM327固件吗？圆屏是太极小派HW V3吗？已刷好哪个版本的SkyGauge？能否直接配对、导入自定义车型JSON？麻烦提供两块板的原始固件、恢复教程、OBD_C3.txt和屏幕的Flash、PSRAM参数，谢谢！
+> 请问210元套装的C3小板出厂已刷好支持BLE的ELM327固件吗？支持AT SP 6（11位CAN，500 kbps）吗？资料里的1 Mbps是最高速率还是固定速率？不插车，只用Micro USB供电能启动并测试蓝牙吗？车用时板上的120Ω终端电阻默认断开吗？谢谢！
 
-Do not flash the display or adapter for the initial check. The C3 and S3 are different targets. If the adapter has only SavvyCAN firmware or the screen runs a different application, record that information before choosing software.
+> 圆屏预装的是哪个版本的SkyGauge？能否导入自定义车型JSON？麻烦提供两块板的出厂固件和恢复教程，以及圆屏的Flash和PSRAM参数，谢谢！
+
+Do not flash the display or adapter for the initial check. The C3 and S3 are different targets. If the C3 is fixed at 1 Mbps, has only SavvyCAN firmware or has an unconfirmed termination arrangement, settle those points with the seller before plugging it into the vehicle. Once the adapter is ready, unplug USB before switching to vehicle power.
 
 ## Check the round gauge first
 
@@ -22,7 +24,7 @@ Do not flash the display or adapter for the initial check. The C3 and S3 are dif
 
 Use this route independently of the gauge. A laptop is unnecessary for the demo or a working preloaded screen. Android Chrome may support live BLE. A file preview or an embedded browser may block the device chooser.
 
-1. Disconnect power to the display so it cannot auto-reconnect. Keep the C3 in the car and the ignition on. Choose **Connect BLE adapter** only in a supported browser. Select only your ELM327 device.
+1. Disconnect power to the display so it cannot auto-reconnect. Keep the C3 in the car and the ignition on. Choose **Connect to car** only in a supported browser. Select only your ELM327 device.
 2. The tool looks for one writable and one notifying characteristic, or a combined characteristic, on the same BLE service used by the upstream gauge. It recognizes FFF0, 18F0 and FF12. It uses the adapter's BLE connection directly. The phone and display do not share the link.
 3. Let it collect about 30 seconds of stationary readings. Look for RPM and coolant first. **Disconnect**, then **Save CSV** and **Save gauge profile**. The latter requires two successful responses each for RPM and coolant. Optional fields must also answer twice. Check the readings separately for accuracy.
 4. Keep logs locally. The page holds at most 60,000 samples in memory and stops when full. The CSV has sample-level timestamps, raw data bytes and units. Samples are asynchronous. Saving while running creates a snapshot. Closing or refreshing loses unsaved data. There is no automatic background logging.

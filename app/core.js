@@ -78,9 +78,36 @@ const TT = (() => {
   const init = ['ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0'];
   const blocks=['00','20','40'];
   const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...channels.map(c=>'01'+c.pid)]);
+  const infoCommands=new Set(['ATI','ATDPN']);
   function allow(cmd) {
     if (!commands.has(cmd)) throw new Error('Command outside the fixed read list');
     return cmd+'\r';
+  }
+  function allowInfo(cmd) {
+    if (!infoCommands.has(cmd)) throw new Error('Adapter inspection permits only ATI and ATDPN');
+    return cmd+'\r';
+  }
+  // Inspect only the adapter. Do not issue a reset, a protocol selection or an OBD query.
+  async function inspectAdapter(ask) {
+    const answer=async cmd=>{
+      const reply=await ask(cmd);
+      const lines=reply.split(/[\r\n>]+/).map(s=>s.trim())
+        .filter(s=>s && s.toUpperCase().replace(/\s/g,'')!==cmd);
+      return lines.length===1 && /^[\x20-\x7e]{1,64}$/.test(lines[0]) ? lines[0] : '';
+    };
+    const identity=await answer('ATI');
+    if (!identity || /^(?:\?|OK|ERROR|NO DATA|STOPPED)$/i.test(identity))
+      throw new Error('No clear adapter ID from ATI. Check the BLE firmware and power supply.');
+    const value=(await answer('ATDPN')).toUpperCase();
+    const protocol=/^A?[0-9ABC]$/.test(value) ? value : null;
+    let detail='Protocol unavailable. Ask the seller about protocol 6.';
+    if (protocol==='6' || protocol==='A6')
+      detail='Reports 11-bit CAN at 500 kbps. Vehicle connection untested.';
+    else if (protocol==='0' || protocol==='A0')
+      detail='Automatic selection. No CAN speed confirmed.';
+    else if (protocol)
+      detail='Different protocol selected. Check protocol 6 support before connecting to the TT.';
+    return {identity,protocol,detail};
   }
   // ATH1 with automatic CAN formatting: 7E8, single-frame length, 41, PID, payload.
   // Ignore echoes, other ECUs and truncated replies. Never use an arbitrary first match.
@@ -139,6 +166,6 @@ const TT = (() => {
     const head='source,utc,elapsed_ms,pid_hex,channel,value,unit,data_hex';
     return [head,...rows.map(r=>r.join(','))].join('\r\n')+'\r\n';
   }
-  return {channels,first,byPid,profile,decode,allow,parse,bitmap,discover,fresh,pressure,toCSV};
+  return {channels,first,byPid,profile,decode,allow,allowInfo,inspectAdapter,parse,bitmap,discover,fresh,pressure,toCSV};
 })();
 if (typeof module!=='undefined') module.exports=TT;
