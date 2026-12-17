@@ -1,0 +1,3 @@
+# ESP32-S3 display only. Append to upstream defaults in a fresh checkout.
+CONFIG_OBD_HW_VERSION_V3_NEW=y
+CONFIG_OBD_SD_SLOT_NONE=y

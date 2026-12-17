@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/steveEcode/obd_brz_gauge.git",
+  "revision": "1933b81d8d61ec93784f36cdef67cb983c0074f9",
+  "esp_idf": "5.5.3",
+  "target": "esp32s3",
+  "board": "V3_NEW",
+  "status": "Seller recommendation, pending hardware verification"
+}

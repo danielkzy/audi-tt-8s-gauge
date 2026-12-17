@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>TT 8S · Engine monitor</title>
+<style>/*style.css*/</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><span class="slash"></span><h1>TT <span>8S</span></h1><span class="model">2.0 TFSI &nbsp; / &nbsp; CHHC</span></div>
+  <span class="status" id="mode" role="status">Demo data</span>
+</header>
+<div class="layout">
+<section class="panel dial" aria-label="Engine speed">
+  <svg viewBox="0 0 360 333" role="img" aria-labelledby="dialTitle dialDesc">
+    <title id="dialTitle">Engine speed and vehicle speed</title>
+    <desc id="dialDesc">Simulated readings</desc>
+    <defs>
+      <radialGradient id="face"><stop offset="55%" stop-color="#16191e"/><stop offset="100%" stop-color="#20252b"/></radialGradient>
+      <linearGradient id="fill"><stop stop-color="#ef9943"/><stop offset="1" stop-color="#ffbc64"/></linearGradient>
+    </defs>
+    <circle cx="180" cy="174" r="157" fill="url(#face)" stroke="#30363e" stroke-width="1"/>
+    <path id="scale" fill="none" stroke="#383d45" stroke-width="7"/>
+    <path id="progress" fill="none" stroke="url(#fill)" stroke-width="7"/>
+    <g id="ticks"></g>
+    <text x="180" y="129" class="caption">ENGINE SPEED</text>
+    <text x="180" y="191" id="rpm">—</text>
+    <text x="180" y="212" class="rpm-unit">RPM</text>
+    <path d="M130 229 H230" stroke="#393e45"/>
+    <text x="180" y="268" id="speed">—</text>
+    <text x="180" y="288" class="speed-unit">km/h</text>
+  </svg>
+  <div class="primary"><button id="connect">Connect BLE adapter</button><button id="demo">Run demo</button></div>
+  <div class="hint" role="status" id="notice">Sample readings. Connect only while parked, with the round display disconnected.</div>
+</section>
+<section class="data" aria-label="Live channels">
+  <div class="hero" id="hero"></div>
+  <section class="panel sensors">
+    <div class="section-head"><h2>Engine data</h2><span id="available">Sample</span></div>
+    <div id="list"></div>
+  </section>
+</section>
+</div>
+<section class="panel records">
+  <div><h2 id="session">Session log</h2><p id="info">No samples recorded</p></div>
+  <div class="exports"><button id="csv" disabled>Save CSV</button><button id="matched" disabled>Save gauge profile</button></div>
+</section>
+<details>
+<summary>Set up the adapter and save readings</summary>
+<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
+<p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
+<p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
+<p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
+</details>
+<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.1</span></footer>
+</main>
+<script>/*core.js*/</script>
+<script>/*ble.js*/</script>
+<script>/*ui.js*/</script>
+</body>
+</html>

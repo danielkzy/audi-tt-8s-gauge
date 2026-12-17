@@ -1,0 +1,65 @@
+{
+  "schema": "skygauge.vehicle/1",
+  "id": "custom.tt8s.first",
+  "rev": 1,
+  "name": "TT 8S First Check",
+  "defaults": "none",
+  "bus": {
+    "proto": 6,
+    "hdr": "7E0",
+    "gap_ms": 60,
+    "check_connection": "0100"
+  },
+  "signals": [
+    {
+      "id": "obd.rpm",
+      "unit": "rpm",
+      "rate": "round",
+      "period_ms": 500,
+      "src": [
+        {
+          "req": "010C",
+          "len": 2,
+          "expr": "(A*256+B)/4",
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be"
+            ],
+            [
+              "k",
+              4
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.coolant_temp",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1500,
+      "src": [
+        {
+          "req": "0105",
+          "len": 1,
+          "expr": "A-40",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              40
+            ],
+            "-"
+          ]
+        }
+      ]
+    }
+  ]
+}

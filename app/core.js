@@ -1,0 +1,144 @@
+/* TT 8S | single source of truth for SkyGauge profiles and the offline logger. */
+'use strict';
+const TT = (() => {
+  // id, PID, bytes, interval ms, heading, profile unit, display key, decoder
+  const defs = [
+    ['obd.rpm',             '0C', 2, 250,  'Engine speed',    'rpm', 'rpm',      'rpm'],
+    ['obd.coolant_temp',    '05', 1, 1300, 'Coolant',         'C',   'coolant',  'temp'],
+    ['obd.oil_temp',        '5C', 1, 1600, 'Engine oil',      'C',   'oil',      'temp'],
+    ['obd.intake_temp',     '0F', 1, 1300, 'Intake air',      'C',   'intake',   'temp'],
+    ['obd.speed',           '0D', 1, 500,  'Speed',           'km/h','speed',    'byte'],
+    ['obd.throttle',        '11', 1, 650,  'Throttle',        '%',   'throttle', 'percent'],
+    ['obd.load',            '04', 1, 700,  'Engine load',     '%',   'load',     'percent'],
+    ['obd.battery_voltage', '42', 2, 2000, 'ECU voltage',     'mV',  'voltage',  'word'],
+    ['veh.map_kpa',         '0B', 1, 400,  'Manifold abs.',   'kPa', 'map',      'byte'],
+    ['veh.baro_kpa',        '33', 1, 5000, 'Barometric',      'kPa', 'baro',     'byte'],
+    ['veh.spark_deg',       '0E', 1, 500,  'Timing advance',  'deg', 'timing',   'advance'],
+    ['veh.stft_b1',         '06', 1, 1200, 'Short trim B1',   '%',   'stft',     'trim'],
+    ['veh.ltft_b1',         '07', 1, 2400, 'Long trim B1',    '%',   'ltft',     'trim']
+  ];
+  const A = ['A',0], AB = ['R',0,16,'be'];
+  const k = n => ['k',n];
+  const formulas = {
+    rpm:     ['(A*256+B)/4',[AB,k(4),'/']],
+    temp:    ['A-40',[A,k(40),'-']],
+    byte:    ['A',[A]],
+    word:    ['A*256+B',[AB]],
+    percent: ['A*100/255',[A,k(100),'*',k(255),'/']],
+    advance: ['A/2-64',[A,k(2),'/',k(64),'-']],
+    trim:    ['(A-128)*100/128',[A,k(128),'-',k(100),'*',k(128),'/']]
+  };
+  const channels = defs.map(([id,pid,len,ms,label,unit,key,rule]) => {
+    const [expr,rpn] = formulas[rule];
+    return {id, pid, len, ms, label, unit, key, expr, rpn};
+  });
+  const first = channels.slice(0,2);
+  const byPid = Object.fromEntries(channels.map(c => [c.pid,c]));
+  function profile(set, type) {
+    const titles = {first:'TT 8S First Check', extended:'TT 8S CHHC', matched:'TT 8S Detected'};
+    if (!Object.hasOwn(titles,type) || !first.every(c => set.includes(c)) ||
+        set.some(c=>!channels.includes(c)) || new Set(set).size !== set.length)
+      throw new Error('A profile needs verified RPM and coolant channels.');
+    return {
+      schema:'skygauge.vehicle/1', id:'custom.tt8s.'+type, rev:1, name:titles[type],
+      defaults:'none',
+      bus:{proto:6,hdr:'7E0',gap_ms:60,check_connection:'0100'},
+      signals:set.map(c => ({
+        id:c.id, ...(c.id.startsWith('veh.') ? {name:c.label} : {}), unit:c.unit,
+        rate:'round', period_ms:type==='first' ? (c.pid==='0C' ? 500 : 1500) : c.ms,
+        src:[{req:'01'+c.pid,len:c.len,expr:c.expr,rpn:c.rpn}]
+      }))
+    };
+  }
+  function decode(c,data) {
+    if (!c || data?.length !== c.len || !Array.from(data).every(
+      n=>Number.isInteger(n) && n>=0 && n<=255)) throw new Error('Unexpected PID data');
+    const stack=[];
+    for (const op of c.rpn) {
+      if (Array.isArray(op)) {
+        if (op[0]==='A') stack.push(data[op[1]]);
+        else if (op[0]==='R') stack.push(data[0]*256+data[1]);
+        else if (op[0]==='k') stack.push(op[1]);
+        else throw new Error('Unknown operand');
+      } else {
+        const b=stack.pop(), a=stack.pop();
+        switch(op) {
+          case '+': stack.push(a+b); break;
+          case '-': stack.push(a-b); break;
+          case '*': stack.push(a*b); break;
+          case '/': stack.push(a/b); break;
+          default: throw new Error('Unknown operator');
+        }
+      }
+    }
+    if (stack.length!==1 || !Number.isFinite(stack[0])) throw new Error('Invalid result');
+    return stack[0];
+  }
+  // Restrict the transport to adapter setup, three support bitmaps and the fixed sensors.
+  const init = ['ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0'];
+  const blocks=['00','20','40'];
+  const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...channels.map(c=>'01'+c.pid)]);
+  function allow(cmd) {
+    if (!commands.has(cmd)) throw new Error('Command outside the fixed read list');
+    return cmd+'\r';
+  }
+  // ATH1 with automatic CAN formatting: 7E8, single-frame length, 41, PID, payload.
+  // Ignore echoes, other ECUs and truncated replies. Never use an arbitrary first match.
+  function parse(text,pid) {
+    const n=blocks.includes(pid) ? 4 : byPid[pid]?.len;
+    if (!n) return null;
+    const matches=[];
+    for (const line of text.toUpperCase().split(/[\r\n>]+/)) {
+      const s=line.replace(/[ \t]/g,'').replace(/^SEARCHING\.+/,'');
+      if (!/^7E8[0-9A-F]+$/.test(s) || s.length%2!==1 || s.length>19) continue;
+      const b=s.slice(3).match(/../g)?.map(x=>parseInt(x,16));
+      if (b?.[0]!==n+2 || b[1]!==0x41 || b[2]!==parseInt(pid,16) || b.length<n+3) continue;
+      matches.push(b.slice(3,3+n));
+    }
+    return matches.length===1 ? matches[0] : null;
+  }
+  function bitmap(base,bytes) {
+    if (!blocks.includes(base) || bytes?.length!==4) throw new Error('Invalid PID support mask');
+    const set=new Set();
+    for(let i=0;i<32;i++) if(bytes[i>>3] & (128>>(i%8)))
+      set.add((parseInt(base,16)+i+1).toString(16).padStart(2,'0').toUpperCase());
+    return set;
+  }
+  async function discover(ask) {
+    for (const cmd of init) {
+      const reply=await ask(cmd);
+      if(!reply.toUpperCase().split(/[\r\n>]+/).some(s=>s.trim()==='OK'))
+        throw new Error('Adapter rejected '+cmd+'. Check ELM327 BLE firmware.');
+    }
+    const supported=new Set();
+    for(const base of blocks) {
+      if (base!=='00' && !supported.has(base)) break;
+      const bytes=parse(await ask('01'+base),base);
+      if (!bytes) {
+        if(base!=='00') break;
+        throw new Error('No valid 7E8 reply. Check ignition, adapter format and protocol.');
+      }
+      for(const pid of bitmap(base,bytes)) supported.add(pid);
+    }
+    const selected=channels.filter(c=>supported.has(c.pid));
+    if (!first.every(c=>selected.includes(c)))
+      throw new Error('RPM or coolant missing from engine support mask. Check the adapter.');
+    return selected;
+  }
+  function fresh(samples,key,now) {
+    const s=samples[key];
+    if (!s || now<s.time || now-s.time>s.ttl) return null;
+    return s.value;
+  }
+  function pressure(samples,now) {
+    const map=fresh(samples,'map',now), baro=fresh(samples,'baro',now);
+    if (map===null || baro===null || map<=0 || baro<=0 || map>=255 || baro>=255) return null;
+    return (map-baro)/100;
+  }
+  function toCSV(rows) {
+    const head='source,utc,elapsed_ms,pid_hex,channel,value,unit,data_hex';
+    return [head,...rows.map(r=>r.join(','))].join('\r\n')+'\r\n';
+  }
+  return {channels,first,byPid,profile,decode,allow,parse,bitmap,discover,fresh,pressure,toCSV};
+})();
+if (typeof module!=='undefined') module.exports=TT;

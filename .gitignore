@@ -1,0 +1,27 @@
+# Private captures and vendor-only material
+/private/
+/logs/
+/backups/
+/vendor/
+/build/
+/.sdkconfig*
+.env
+.env.*
+*.csv
+*.log
+*.bin
+*.elf
+*.map
+*.zip
+*.pcap*
+*.asc
+*.trc
+*.key
+*.pem
+OBD_C3.*
+**/__pycache__/
+.venv/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

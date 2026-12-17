@@ -1,0 +1,54 @@
+# Build and verification
+
+This repository holds the TT profiles, a standalone offline demo and optional BLE logger, tests and the V3 build settings. The seller's [upstream project](https://github.com/steveEcode/obd_brz_gauge/tree/1933b81d8d61ec93784f36cdef67cb983c0074f9) is separately licensed under GPLv3 and stays in its own checkout. The upstream reference here is the revision used to validate our files. The seller has not confirmed the version on the shipped display.
+
+## Source map
+
+| Path | Purpose |
+| --- | --- |
+| `app/core.js` | PID definitions, firmware RPN rules, reply parser, support-mask discovery, pressure calculation and CSV |
+| `app/ble.js` | Single-client transport, command allowlist enforcement, serial polling and timeouts |
+| `app/ui.js`, `app/style.css`, `app/index.template.html` | Screen, mode separation and downloads |
+| `tools/generate.js` | Produces both JSON profiles and the self-contained HTML |
+| `firmware/` | Pinned revision and build settings for the V3 screen only |
+| `tests/` | Node tests, simulated BLE and component tests, C harness for the upstream compiler |
+
+Change source files, then regenerate and test.
+
+```sh
+node tools/generate.js
+node tools/generate.js --check
+node --test tests/core.test.js tests/page.test.js
+```
+
+The BLE logger requests only the advertised Mode 01 PIDs in its fixed list. Setup commands affect the adapter session. The polling loop sends one query at a time with a 100 ms minimum gap. Readings are asynchronous. Live mode drops an optional signal after three consecutive misses and stops on repeated loss of engine data. Timings are conservative test values. No rates are guaranteed. The gauge firmware uses its own serial scheduler.
+
+## Check the profiles with the actual upstream code
+
+Use a host with Python 3.10+, jsonschema 4, Node.js 20+, Git and a C99 compiler. Run these in a fresh project directory. Dependency checkouts stay under ignored `vendor/`.
+
+```sh
+git clone --no-checkout https://github.com/steveEcode/obd_brz_gauge.git vendor/skygauge
+git -C vendor/skygauge checkout --detach 1933b81d8d61ec93784f36cdef67cb983c0074f9
+git clone --branch v1.7.18 --depth 1 https://github.com/DaveGamble/cJSON.git vendor/cjson
+python3 tools/check_upstream.py vendor/skygauge vendor/cjson --all
+```
+
+The script checks both shipped profiles against the JSON Schema. It compiles the upstream C validator and RPN engine with cJSON, checks the compiled profile structure, and evaluates sample payloads. The optional exhaustive run generates all 2,048 subsets of 11 optional channels with RPM and coolant fixed. Each goes through that C engine in a temporary directory. These checks verify the file format and formulas. Physical BLE, the screen, the vehicle and the full ESP-IDF image need separate testing.
+
+## Optional display build
+
+Only after confirming **S3 V3**, 16 MB flash, the expected PSRAM and the lack of an SD requirement, open an activated ESP-IDF 5.5.3 shell. Run `python tools/build_display.py` with Git and internet access. It creates a new checkout under `build/`, verifies the pinned revision, adds V3 defaults, configures the target, verifies the generated settings and builds the upstream screen software. It never flashes the display. The TT JSON is installed separately through a compatible vehicle importer. There is no C3 firmware target in this project.
+
+Keep the original device software until you have tested recovery options. Do not use an arbitrary release binary as a backup.
+
+## GitHub
+
+Use a private repository named `audi-tt-8s-gauge`. If you already have the repo, use the normal clone workflow. If you only have the source ZIP and no online repo, its optional one-time helper is `python tools/publish_private.py`. It uses local Git and an authenticated [GitHub CLI](https://cli.github.com/manual/gh_repo_create). It displays the destination, requires a matching name and publishes only the named source files. It does not update an existing repository or request any credentials from you in chat. Use a fresh clone for later edits.
+
+## References
+
+- [Gauge vehicle import and activation](https://github.com/steveEcode/obd_brz_gauge/blob/1933b81d8d61ec93784f36cdef67cb983c0074f9/docs/VEHICLES.en.md)
+- [Gauge BLE implementation](https://github.com/steveEcode/obd_brz_gauge/blob/1933b81d8d61ec93784f36cdef67cb983c0074f9/main/bsp_obd_dsp/elm327_ble_client.c)
+- [OBD-II standard PID scaling table](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979)
+- [Chrome Web Bluetooth prerequisites](https://developer.chrome.com/docs/capabilities/bluetooth)

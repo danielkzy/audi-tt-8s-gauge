@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>TT 8S · Engine monitor</title>
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e1013;--line:#2b3037;--fine:#a8afb9;--warm:#ffb660;--fg:#f5f6f8;--card:#171a1f}
+body{margin:0;color:var(--fg);background:var(--bg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(100% - 36px,920px);margin:0 auto;padding:22px 0 34px}
+header,.brand,.section-head,.row,footer,.records,.primary,.exports{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:20px}.slash{width:10px;transform:skew(-24deg);height:21px;background:var(--warm);margin:0 1px 0 5px}
+h1,h2,p{margin:0}h1{font-style:italic;font-weight:900;font-size:28px;letter-spacing:-1.5px}h1 span{color:var(--fine);font-weight:500}
+.model,.status,.section-head span,footer,.label{font-size:11px;letter-spacing:1.2px;color:var(--fine);font-weight:600}
+.model{margin:4px 0 0 8px}.status{text-transform:uppercase;color:var(--warm);letter-spacing:1px}
+.status:before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:6px;height:6px;margin:0 7px 2px 0}
+.status.live{color:#79dfb7}.status.idle{color:#a8afb9}.status.error{color:#ff9988}
+.layout{display:grid;grid-template-columns:1fr 1.04fr;gap:16px}.panel,.tile{border:1px solid var(--line);background:var(--card);border-radius:17px}
+.dial{padding:10px 18px 16px;display:flex;flex-direction:column;justify-content:center;align-items:stretch}
+svg{display:block;width:100%;max-width:420px;margin:0 auto 15px}
+svg text{fill:var(--fg);text-anchor:middle;font-family:inherit;font-weight:600}
+svg .tick{font-size:13px;fill:#bbc1c9}
+svg .caption,svg .rpm-unit,svg .speed-unit{font-size:10px;letter-spacing:1.6px;fill:var(--fine)}
+svg .rpm-unit{fill:var(--warm);font-size:11px}
+#rpm{font-size:60px;font-weight:650;letter-spacing:-3px}#speed{font-size:34px;letter-spacing:-1px}
+.data{display:flex;flex-direction:column;gap:12px}.hero{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{padding:16px 18px 12px}.tile strong{font-size:34px;letter-spacing:-1px}
+.label{display:block;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+.unit{font-size:13px;letter-spacing:0;font-weight:500;color:var(--fine);margin-left:5px}
+.sensors{padding:14px 18px;flex:1}.section-head{padding-bottom:7px}.section-head span{letter-spacing:.5px}
+h2{font-size:16px;font-weight:650}.row{border-top:1px solid var(--line);min-height:33px;color:#c0c5ce;font-size:14px}
+.row strong{font-size:15px;color:var(--fg);font-weight:600}.row .unit{font-size:12px}
+button{font:inherit;font-weight:600;font-size:14px;border:1px solid #424955;min-height:46px;padding:10px 14px;border-radius:11px;background:#22262c;color:var(--fg);cursor:pointer}
+button:disabled{opacity:.54;cursor:default}button:enabled:hover{filter:brightness(1.15)}button:focus-visible,summary:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+.primary button:first-child{background:var(--warm);border-color:transparent;color:#261605;flex:1}
+.hint,.records p,details p{font-size:13px;color:var(--fine);line-height:1.5}.hint{min-height:39px;margin:12px 1px 0}.hint.error{color:#ffb4a8}
+.records{margin-top:16px;padding:16px 18px}.records p{margin-top:4px}
+details{margin-top:16px;border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:500}details p{max-width:80ch;margin:10px 0}
+footer{border-top:1px solid var(--line);padding:16px 0;color:#9098a3;font-size:10px}
+@media(max-width:740px){.layout{grid-template-columns:1fr;gap:12px}main{max-width:510px;padding-top:14px;width:calc(100% - 24px)}header{margin:0 3px 12px}
+.dial{padding:4px 14px 14px}svg{width:min(100%,330px);margin-bottom:8px}.hero{gap:9px}.tile{padding:12px 14px 10px}.tile strong{font-size:29px}.records{align-items:stretch;flex-direction:column;padding:14px;margin-top:12px}.exports button{flex:1}.row{min-height:37px}.model{font-size:10px;letter-spacing:.5px;margin-left:1px}.label{font-size:10px}.data{gap:10px}.primary button,.exports button{font-size:13px;padding:8px 9px}}
+@media(max-width:380px){.model{display:none}.tile{padding:11px}.label{letter-spacing:.4px}.unit{font-size:11px}.primary{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><span class="slash"></span><h1>TT <span>8S</span></h1><span class="model">2.0 TFSI &nbsp; / &nbsp; CHHC</span></div>
+  <span class="status" id="mode" role="status">Demo data</span>
+</header>
+<div class="layout">
+<section class="panel dial" aria-label="Engine speed">
+  <svg viewBox="0 0 360 333" role="img" aria-labelledby="dialTitle dialDesc">
+    <title id="dialTitle">Engine speed and vehicle speed</title>
+    <desc id="dialDesc">Simulated readings</desc>
+    <defs>
+      <radialGradient id="face"><stop offset="55%" stop-color="#16191e"/><stop offset="100%" stop-color="#20252b"/></radialGradient>
+      <linearGradient id="fill"><stop stop-color="#ef9943"/><stop offset="1" stop-color="#ffbc64"/></linearGradient>
+    </defs>
+    <circle cx="180" cy="174" r="157" fill="url(#face)" stroke="#30363e" stroke-width="1"/>
+    <path id="scale" fill="none" stroke="#383d45" stroke-width="7"/>
+    <path id="progress" fill="none" stroke="url(#fill)" stroke-width="7"/>
+    <g id="ticks"></g>
+    <text x="180" y="129" class="caption">ENGINE SPEED</text>
+    <text x="180" y="191" id="rpm">—</text>
+    <text x="180" y="212" class="rpm-unit">RPM</text>
+    <path d="M130 229 H230" stroke="#393e45"/>
+    <text x="180" y="268" id="speed">—</text>
+    <text x="180" y="288" class="speed-unit">km/h</text>
+  </svg>
+  <div class="primary"><button id="connect">Connect BLE adapter</button><button id="demo">Run demo</button></div>
+  <div class="hint" role="status" id="notice">Sample readings. Connect only while parked, with the round display disconnected.</div>
+</section>
+<section class="data" aria-label="Live channels">
+  <div class="hero" id="hero"></div>
+  <section class="panel sensors">
+    <div class="section-head"><h2>Engine data</h2><span id="available">Sample</span></div>
+    <div id="list"></div>
+  </section>
+</section>
+</div>
+<section class="panel records">
+  <div><h2 id="session">Session log</h2><p id="info">No samples recorded</p></div>
+  <div class="exports"><button id="csv" disabled>Save CSV</button><button id="matched" disabled>Save gauge profile</button></div>
+</section>
+<details>
+<summary>Set up the adapter and save readings</summary>
+<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
+<p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
+<p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
+<p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
+</details>
+<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.1</span></footer>
+</main>
+<script>/* TT 8S | single source of truth for SkyGauge profiles and the offline logger. */
+'use strict';
+const TT = (() => {
+  // id, PID, bytes, interval ms, heading, profile unit, display key, decoder
+  const defs = [
+    ['obd.rpm',             '0C', 2, 250,  'Engine speed',    'rpm', 'rpm',      'rpm'],
+    ['obd.coolant_temp',    '05', 1, 1300, 'Coolant',         'C',   'coolant',  'temp'],
+    ['obd.oil_temp',        '5C', 1, 1600, 'Engine oil',      'C',   'oil',      'temp'],
+    ['obd.intake_temp',     '0F', 1, 1300, 'Intake air',      'C',   'intake',   'temp'],
+    ['obd.speed',           '0D', 1, 500,  'Speed',           'km/h','speed',    'byte'],
+    ['obd.throttle',        '11', 1, 650,  'Throttle',        '%',   'throttle', 'percent'],
+    ['obd.load',            '04', 1, 700,  'Engine load',     '%',   'load',     'percent'],
+    ['obd.battery_voltage', '42', 2, 2000, 'ECU voltage',     'mV',  'voltage',  'word'],
+    ['veh.map_kpa',         '0B', 1, 400,  'Manifold abs.',   'kPa', 'map',      'byte'],
+    ['veh.baro_kpa',        '33', 1, 5000, 'Barometric',      'kPa', 'baro',     'byte'],
+    ['veh.spark_deg',       '0E', 1, 500,  'Timing advance',  'deg', 'timing',   'advance'],
+    ['veh.stft_b1',         '06', 1, 1200, 'Short trim B1',   '%',   'stft',     'trim'],
+    ['veh.ltft_b1',         '07', 1, 2400, 'Long trim B1',    '%',   'ltft',     'trim']
+  ];
+  const A = ['A',0], AB = ['R',0,16,'be'];
+  const k = n => ['k',n];
+  const formulas = {
+    rpm:     ['(A*256+B)/4',[AB,k(4),'/']],
+    temp:    ['A-40',[A,k(40),'-']],
+    byte:    ['A',[A]],
+    word:    ['A*256+B',[AB]],
+    percent: ['A*100/255',[A,k(100),'*',k(255),'/']],
+    advance: ['A/2-64',[A,k(2),'/',k(64),'-']],
+    trim:    ['(A-128)*100/128',[A,k(128),'-',k(100),'*',k(128),'/']]
+  };
+  const channels = defs.map(([id,pid,len,ms,label,unit,key,rule]) => {
+    const [expr,rpn] = formulas[rule];
+    return {id, pid, len, ms, label, unit, key, expr, rpn};
+  });
+  const first = channels.slice(0,2);
+  const byPid = Object.fromEntries(channels.map(c => [c.pid,c]));
+  function profile(set, type) {
+    const titles = {first:'TT 8S First Check', extended:'TT 8S CHHC', matched:'TT 8S Detected'};
+    if (!Object.hasOwn(titles,type) || !first.every(c => set.includes(c)) ||
+        set.some(c=>!channels.includes(c)) || new Set(set).size !== set.length)
+      throw new Error('A profile needs verified RPM and coolant channels.');
+    return {
+      schema:'skygauge.vehicle/1', id:'custom.tt8s.'+type, rev:1, name:titles[type],
+      defaults:'none',
+      bus:{proto:6,hdr:'7E0',gap_ms:60,check_connection:'0100'},
+      signals:set.map(c => ({
+        id:c.id, ...(c.id.startsWith('veh.') ? {name:c.label} : {}), unit:c.unit,
+        rate:'round', period_ms:type==='first' ? (c.pid==='0C' ? 500 : 1500) : c.ms,
+        src:[{req:'01'+c.pid,len:c.len,expr:c.expr,rpn:c.rpn}]
+      }))
+    };
+  }
+  function decode(c,data) {
+    if (!c || data?.length !== c.len || !Array.from(data).every(
+      n=>Number.isInteger(n) && n>=0 && n<=255)) throw new Error('Unexpected PID data');
+    const stack=[];
+    for (const op of c.rpn) {
+      if (Array.isArray(op)) {
+        if (op[0]==='A') stack.push(data[op[1]]);
+        else if (op[0]==='R') stack.push(data[0]*256+data[1]);
+        else if (op[0]==='k') stack.push(op[1]);
+        else throw new Error('Unknown operand');
+      } else {
+        const b=stack.pop(), a=stack.pop();
+        switch(op) {
+          case '+': stack.push(a+b); break;
+          case '-': stack.push(a-b); break;
+          case '*': stack.push(a*b); break;
+          case '/': stack.push(a/b); break;
+          default: throw new Error('Unknown operator');
+        }
+      }
+    }
+    if (stack.length!==1 || !Number.isFinite(stack[0])) throw new Error('Invalid result');
+    return stack[0];
+  }
+  // Restrict the transport to adapter setup, three support bitmaps and the fixed sensors.
+  const init = ['ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0'];
+  const blocks=['00','20','40'];
+  const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...channels.map(c=>'01'+c.pid)]);
+  function allow(cmd) {
+    if (!commands.has(cmd)) throw new Error('Command outside the fixed read list');
+    return cmd+'\r';
+  }
+  // ATH1 with automatic CAN formatting: 7E8, single-frame length, 41, PID, payload.
+  // Ignore echoes, other ECUs and truncated replies. Never use an arbitrary first match.
+  function parse(text,pid) {
+    const n=blocks.includes(pid) ? 4 : byPid[pid]?.len;
+    if (!n) return null;
+    const matches=[];
+    for (const line of text.toUpperCase().split(/[\r\n>]+/)) {
+      const s=line.replace(/[ \t]/g,'').replace(/^SEARCHING\.+/,'');
+      if (!/^7E8[0-9A-F]+$/.test(s) || s.length%2!==1 || s.length>19) continue;
+      const b=s.slice(3).match(/../g)?.map(x=>parseInt(x,16));
+      if (b?.[0]!==n+2 || b[1]!==0x41 || b[2]!==parseInt(pid,16) || b.length<n+3) continue;
+      matches.push(b.slice(3,3+n));
+    }
+    return matches.length===1 ? matches[0] : null;
+  }
+  function bitmap(base,bytes) {
+    if (!blocks.includes(base) || bytes?.length!==4) throw new Error('Invalid PID support mask');
+    const set=new Set();
+    for(let i=0;i<32;i++) if(bytes[i>>3] & (128>>(i%8)))
+      set.add((parseInt(base,16)+i+1).toString(16).padStart(2,'0').toUpperCase());
+    return set;
+  }
+  async function discover(ask) {
+    for (const cmd of init) {
+      const reply=await ask(cmd);
+      if(!reply.toUpperCase().split(/[\r\n>]+/).some(s=>s.trim()==='OK'))
+        throw new Error('Adapter rejected '+cmd+'. Check ELM327 BLE firmware.');
+    }
+    const supported=new Set();
+    for(const base of blocks) {
+      if (base!=='00' && !supported.has(base)) break;
+      const bytes=parse(await ask('01'+base),base);
+      if (!bytes) {
+        if(base!=='00') break;
+        throw new Error('No valid 7E8 reply. Check ignition, adapter format and protocol.');
+      }
+      for(const pid of bitmap(base,bytes)) supported.add(pid);
+    }
+    const selected=channels.filter(c=>supported.has(c.pid));
+    if (!first.every(c=>selected.includes(c)))
+      throw new Error('RPM or coolant missing from engine support mask. Check the adapter.');
+    return selected;
+  }
+  function fresh(samples,key,now) {
+    const s=samples[key];
+    if (!s || now<s.time || now-s.time>s.ttl) return null;
+    return s.value;
+  }
+  function pressure(samples,now) {
+    const map=fresh(samples,'map',now), baro=fresh(samples,'baro',now);
+    if (map===null || baro===null || map<=0 || baro<=0 || map>=255 || baro>=255) return null;
+    return (map-baro)/100;
+  }
+  function toCSV(rows) {
+    const head='source,utc,elapsed_ms,pid_hex,channel,value,unit,data_hex';
+    return [head,...rows.map(r=>r.join(','))].join('\r\n')+'\r\n';
+  }
+  return {channels,first,byPid,profile,decode,allow,parse,bitmap,discover,fresh,pressure,toCSV};
+})();
+if (typeof module!=='undefined') module.exports=TT;
+</script>
+<script>'use strict';
+// A serial ELM link over one BLE service. No code runs until a manual connect.
+const createLink = (core, onEnd) => {
+  const services=[0xfff0,0x18f0,0xff12];
+  let device, rx, tx, pending, buffer='', closed=false;
+  const decoder=new TextDecoder();
+  function close(error=null) {
+    if (closed) return;
+    closed=true;
+    if(pending) {
+      clearTimeout(pending.timer);
+      pending.reject(error || new Error('Stopped'));
+      pending=null;
+    }
+    rx?.removeEventListener('characteristicvaluechanged',receive);
+    device?.removeEventListener('gattserverdisconnected',lost);
+    if (device?.gatt?.connected) device.gatt.disconnect();
+    onEnd(error);
+  }
+  function lost() { close(new Error('Bluetooth disconnected. Saved samples remain available.')); }
+  function receive(event) {
+    if (!pending || closed) return;
+    buffer+=decoder.decode(event.target.value);
+    if (buffer.length>2048) return close(new Error('Unexpected adapter output.'));
+    if(!buffer.includes('>')) return;
+    const p=pending;
+    pending=null;
+    clearTimeout(p.timer);
+    p.resolve(buffer.slice(0,buffer.indexOf('>')));
+    buffer='';
+  }
+  function ask(command) {
+    const data=new TextEncoder().encode(core.allow(command));
+    if (closed || pending || !tx) throw new Error('ELM link unavailable or busy');
+    buffer='';
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>close(new Error('Adapter timed out on '+command+'. Check pairing.')),4500);
+      pending={resolve,reject,timer};
+      const method=tx.properties.write?'writeValueWithResponse':'writeValueWithoutResponse';
+      try {
+        tx[method](data).catch(err=>close(err));
+      } catch(err) { close(err); }
+    });
+  }
+  const check=()=>{ if(closed) throw new Error('Stopped'); };
+  async function connect(bluetooth) {
+    if(!bluetooth) throw new Error('Web Bluetooth unavailable. Open this file in a supported Chrome context, or use the display separately.');
+    device=await bluetooth.requestDevice({acceptAllDevices:true,optionalServices:services});
+    check();
+    device.addEventListener('gattserverdisconnected',lost);
+    const gatt=await device.gatt.connect();
+    if(closed) { gatt.disconnect(); return; }
+    for (const id of services) {
+      let service;
+      try { service=await gatt.getPrimaryService(id); }
+      catch(err) { if (err.name==='NotFoundError') continue; throw err; }
+      check();
+      const chars=await service.getCharacteristics();
+      check();
+      const writers=chars.filter(c=>c.properties.write || c.properties.writeWithoutResponse);
+      const readers=chars.filter(c=>c.properties.notify || c.properties.indicate);
+      const both=writers.filter(c=>readers.includes(c));
+      // Require an unambiguous pair rather than writing to arbitrary characteristics.
+      if(both.length===1) rx=tx=both[0];
+      else if (writers.length===1 && readers.length===1) {tx=writers[0];rx=readers[0];}
+      if (tx && rx) break;
+    }
+    if (!tx || !rx) throw new Error('No unambiguous ELM service on FFF0, 18F0 or FF12. Check the seller’s firmware.');
+    rx.addEventListener('characteristicvaluechanged',receive);
+    await rx.startNotifications();
+    check();
+    return core.discover(ask);
+  }
+  return {connect,ask,close};
+};
+
+// One request at a time. Drop unresponsive optional channels for this session.
+async function pollTT(core, link, selected, isRunning, onSample, wait=ms=>new Promise(r=>setTimeout(r,ms)), clock=()=>performance.now()) {
+  const queue=selected.map(c=>({c,due:0,fails:0}));
+  let consecutiveMisses=0;
+  while(isRunning()) {
+    queue.sort((a,b)=>a.due-b.due);
+    const item=queue.shift();
+    if (!item) throw new Error('No responding channels.');
+    const {c}=item;
+    const delay=item.due-clock();
+    if(delay>0) await wait(delay);
+    if(!isRunning()) break;
+    const reply=await link.ask('01'+c.pid);
+    if(!isRunning()) break;
+    const data=core.parse(reply,c.pid);
+    if(data) {
+      item.fails=0;
+      consecutiveMisses=0;
+      onSample(c,data);
+    } else {
+      item.fails++;
+      consecutiveMisses++;
+      if(consecutiveMisses>=4 || (item.fails>=3 && core.first.includes(c)))
+        throw new Error('Engine data stopped. Check ignition and the 7E8 response format.');
+    }
+    item.due=clock()+c.ms;
+    if(item.fails<3) queue.push(item);
+    await wait(100);
+  }
+}
+if (typeof module!=='undefined') module.exports={createLink,pollTT};
+</script>
+<script>'use strict';
+(() => {
+  const $=id=>document.getElementById(id);
+  const hero=[['oil','Engine oil','°C'],['coolant','Coolant','°C'],['intake','Intake air','°C'],['boost','Manifold rel.','bar']];
+  const detail=[['map','Manifold absolute','kPa'],['baro','Atmospheric pressure','kPa'],
+    ['timing','Timing advance','°'],['load','Calculated load','%'],['throttle','Throttle position','%'],
+    ['stft','Short fuel trim · B1','%'],['ltft','Long fuel trim · B1','%'],['voltage','ECU voltage','V']];
+  for (const [container,group] of [['hero',hero],['list',detail]]) {
+    for (const [key,label,unit] of group) {
+      const div=document.createElement('div');
+      div.className=container==='hero'?'tile':'row';
+      div.innerHTML='<span class="'+(container==='hero'?'label':'')+'">'+label+
+        '</span><strong><span id="'+key+'">—</span><span class="unit">'+unit+'</span></strong>';
+      $(container).append(div);
+    }
+  }
+  function pos(value,r=143) {
+    const a=(135+value*33.75)*Math.PI/180;
+    return [180+r*Math.cos(a),174+r*Math.sin(a)];
+  }
+  const arc=v=>v>0?'M '+pos(0)+' A143 143 0 '+(v*33.75>180?1:0)+' 1 '+pos(v):'';
+  $('scale').setAttribute('d',arc(8));
+  for(let i=0;i<=40;i++) {
+    const major=i%5===0;
+    const tick=document.createElementNS('http://www.w3.org/2000/svg','path');
+    tick.setAttribute('d','M '+pos(i/5,134)+' L '+pos(i/5,major?123:129));
+    tick.setAttribute('stroke',major?'#b5bdc7':'#535a66');
+    tick.setAttribute('stroke-width',major?'2':'1');
+    $('ticks').append(tick);
+    if(major) {
+      const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+      const [x,y]=pos(i/5,109);
+      text.setAttribute('x',x);text.setAttribute('y',y+4);
+      text.setAttribute('class','tick');text.textContent=i/5;
+      $('ticks').append(text);
+    }
+  }
+  let samples={}, counts={}, rows=[], state='preview', source='demo';
+  let start=0, duration=0, link=null, demoTimer=null, unsaved=false;
+  const now=()=>performance.now();
+  const running=()=>['live','pairing','demo'].includes(state);
+  const ready=()=>TT.channels.filter(c=>(counts[c.pid]||0)>=2);
+  function show(message,kind='') {
+    $('notice').textContent=message;
+    $('notice').className='hint '+kind;
+  }
+  function setState(s,notice,kind='') {
+    state=s;
+    const labels={preview:'Demo data',demo:'Demo running',pairing:'Connecting',live:'Live · OBD',stopped:'Stopped'};
+    $('mode').className='status '+(kind || (s==='live'?'live':s==='stopped'?'idle':''));
+    $('mode').textContent=labels[s];
+    $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect BLE adapter';
+    $('demo').disabled=(s==='pairing'||s==='live');
+    $('demo').textContent=s==='demo'?'Stop demo':'Run demo';
+    show(notice,kind);
+    render();
+  }
+  function render() {
+    const time=now();
+    if (running()) duration=time-start;
+    const read=key=>TT.fresh(samples,key,time);
+    function display(key,value,dp=0) {
+      $(key).textContent=value===null?'—':value.toFixed(dp);
+    }
+    const rpm=read('rpm');
+    display('rpm',rpm);display('speed',read('speed'));
+    $('progress').setAttribute('d',arc(Math.min(8,(rpm??0)/1000)));
+    $('dialDesc').textContent=$('mode').textContent+' · '+$('rpm').textContent+' rpm · '+$('speed').textContent+' km/h';
+    for(const [key] of [...hero,...detail]) {
+      if(key==='boost') display(key,TT.pressure(samples,time),2);
+      else if(key==='voltage') display(key,read(key)===null?null:read(key)/1000,2);
+      else display(key,read(key),['timing','load','throttle','stft','ltft'].includes(key)?1:0);
+    }
+    $('available').textContent=state==='preview'?'Sample':Object.keys(counts).length+' / '+TT.channels.length+' seen';
+    $('session').textContent=state==='preview'?'Session log':source==='demo'?'Demo log':'Adapter log';
+    $('info').textContent=rows.length?Math.floor(duration/60000)+'m '+Math.floor(duration/1000%60)+'s  ·  '+rows.length+' samples':'No samples recorded';
+    $('csv').disabled=!rows.length;
+    $('matched').disabled=source!=='live' || !TT.first.every(c=>ready().includes(c));
+  }
+  function record(c,data,preview=false) {
+    const value=TT.decode(c,data), time=now();
+    samples[c.key]={value,time,ttl:preview?Infinity:Math.max(3800,c.ms*3)};
+    if(preview) return;
+    counts[c.pid]=(counts[c.pid]||0)+1;
+    const hex=data.map(n=>n.toString(16).padStart(2,'0').toUpperCase()).join('');
+    rows.push([source,new Date().toISOString(),Math.round(time-start),'0x01'+c.pid,c.key,+value.toFixed(4),c.unit,'0x'+hex]);
+    unsaved=true;
+    if(rows.length>=60000) stop('Log full. Save CSV to keep these readings.');
+  }
+  function demo(preview=false) {
+    const t=preview?0:(now()-start)/1000;
+    const wave=Math.sin(t*.6), rpm=2380+Math.round(1260*wave);
+    const values=[rpm*4,131,137,77,60+Math.round(24*wave),84+Math.round(52*wave),
+      118+Math.round(72*wave),13900+Math.round(50*wave),140+Math.round(80*wave),101,
+      146+Math.round(16*wave),125+Math.round(5*wave),130];
+    TT.channels.forEach((c,i)=>{
+      if (!preview && state!=='demo') return;
+      const n=values[i];
+      record(c,c.len===2?[n>>8,n&255]:[n],preview);
+    });
+  }
+  function reset(next) {
+    if (rows.length && source==='live' && unsaved && !confirm('Discard unsaved live samples and start a new session?')) return false;
+    if (demoTimer!==null) clearInterval(demoTimer);
+    demoTimer=null;
+    start=now();duration=0;source=next;rows=[];counts={};samples={};unsaved=false;
+    return true;
+  }
+  function stop(message,kind='') {
+    const old=link;link=null;
+    if (demoTimer!==null) clearInterval(demoTimer);
+    demoTimer=null;
+    duration=now()-start;
+    samples={};
+    old?.close();
+    setState('stopped',message,kind);
+  }
+  $('demo').onclick=()=>{
+    if(state==='demo') return stop('Demo stopped. You can save the simulated CSV below.');
+    if(!reset('demo')) return;
+    setState('demo','Simulated data only. No Bluetooth connection or vehicle requests.');
+    demo();render();
+    demoTimer=setInterval(demo,400);
+  };
+  $('connect').onclick=async()=>{
+    if(link) return stop('Disconnected. Save your readings below before closing.');
+    if (!navigator.bluetooth || !window.isSecureContext)
+      return show('Bluetooth unavailable here. Use a supported Chrome browser in a secure context, or try the demo.','error');
+    if(!reset('live')) return;
+    setState('pairing','Choose your BLE ELM327 adapter only. Keep the car parked.');
+    const active=createLink(TT,error=>{
+      if(link===active) stop(error?.message||'Disconnected.',error?'error':'');
+    });
+    link=active;
+    try {
+      const selected=await active.connect(navigator.bluetooth);
+      if(link!==active) return;
+      setState('live',selected.length+' channels advertised. Wait for actual readings before saving the profile.');
+      await pollTT(TT,active,selected,()=>link===active,record);
+    } catch(err) {
+      if(link===active) stop(err.name==='NotFoundError'?'Adapter selection cancelled or no compatible device found.':err.message,'error');
+    }
+  };
+  function download(name,data,mime) {
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([data],{type:mime}));
+    a.download=name;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  $('csv').onclick=()=>{
+    if(!rows.length) return;
+    const stamp=rows[0][1].replace(/[:.]/g,'-');
+    download('tt8s-'+source+'-'+stamp+'.csv',TT.toCSV(rows),'text/csv;charset=utf-8');
+    unsaved=false;
+  };
+  $('matched').onclick=()=>{
+    if(source!=='live' || $('matched').disabled) return;
+    const subset=ready();
+    download('tt8s-matched.vehicle.json',JSON.stringify(TT.profile(subset,'matched'),null,2)+'\n','application/json');
+    show('Profile generated with '+subset.length+' channels. Verify the readings before importing.');
+  };
+  window.addEventListener('beforeunload',event=>{
+    if(source==='live' && unsaved) { event.preventDefault(); event.returnValue=true; }
+  });
+  window.addEventListener('pagehide',()=>{ if(running()) stop('Paused. Reconnect to start again.'); });
+  demo(true);render();
+  setInterval(()=>{if(running()) render();},250);
+})();
+</script>
+</body>
+</html>
