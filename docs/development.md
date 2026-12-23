@@ -1,5 +1,9 @@
 # Build and verification
 
+The latest [C3 installation record](dongle.md) covers TT8S BLE 2.0. The [2.1 candidate](ea888.md) adds three fixed service 22 reads. Build with `tools/build_c3.ps1` in this Windows environment. Keep the archived 2.0 and 2.1 binaries separate from the rebuild output `build/c3-ota/tt8s-c3.bin`. Never use the generic PlatformIO upload target.
+
+The [USB bench record](usb-bench.md) covers the installed kit. This checkout now includes a separate C3 project in [firmware/tt8s-c3](../firmware/tt8s-c3/) and a [USB profile tool](../tools/display_profile.py). The optional upstream build and publishing notes below predate the bench session. Some of the Python helpers described below are absent from this copy.
+
 This repository holds the TT profiles, a standalone offline demo and optional BLE logger, tests and the V3 build settings. The seller's [upstream project](https://github.com/steveEcode/obd_brz_gauge/tree/1933b81d8d61ec93784f36cdef67cb983c0074f9) is separately licensed under GPLv3 and stays in its own checkout. The upstream reference here is the revision used to validate our files. The seller has not confirmed the version on the shipped display.
 
 ## Source map
@@ -9,8 +13,8 @@ This repository holds the TT profiles, a standalone offline demo and optional BL
 | `app/core.js` | PID definitions, firmware RPN rules, reply parser, support-mask discovery, pressure calculation and CSV |
 | `app/ble.js` | Single-client transport, command allowlist enforcement, serial polling and timeouts |
 | `app/ui.js`, `app/style.css`, `app/index.template.html` | Screen, mode separation and downloads |
-| `tools/generate.js` | Produces both JSON profiles and the self-contained HTML |
-| `firmware/` | Pinned revision and build settings for the V3 screen only |
+| `tools/generate.js` | Produces the three fixed JSON profiles and the self-contained HTML |
+| `firmware/` | C3 source, pinned V3 settings and the optional U2 display overlay |
 | `hardware/obd-c3.json` | Seller-specified C3 wiring and distinct unknown firmware fields. No runtime overrides |
 | `tests/` | Node tests, simulated BLE and component tests, C harness for the upstream compiler |
 
@@ -22,7 +26,19 @@ node tools/generate.js --check
 node --test tests/core.test.js tests/page.test.js
 ```
 
-The [adapter check](adapter.md) has its own allowlist for `ATI` and `ATDPN` and cannot enter the polling loop. The BLE logger requests only the advertised Mode 01 PIDs in its fixed list. Setup commands affect the adapter settings. Some ELM implementations save the protocol selected by `ATSP6`. The polling loop sends one query at a time with a 100 ms minimum gap. Readings are asynchronous. Live mode drops an optional signal after three consecutive misses and stops on repeated loss of engine data. Timings are conservative test values. No rates are guaranteed. The gauge firmware uses its own serial scheduler.
+The [adapter check](adapter.md) has its own allowlist for `ATI` and `ATDPN` and cannot enter the polling loop. Standard logging requests only advertised Mode 01 PIDs in its fixed list. Opting into EA888 adds a firmware check and the three independent reads in `TT.extra`. These bypass the Mode 01 support masks. Setup commands affect the adapter settings. Some ELM implementations save the protocol selected by `ATSP6`. The polling loop sends one query at a time with a 100 ms minimum gap. Readings are asynchronous. Live mode drops an optional signal after three consecutive misses and stops on repeated loss of standard engine data. Timings are conservative test values. No rates are guaranteed. The gauge firmware uses its own serial scheduler.
+
+## Local 2.1 tests
+
+Run from the Gauge directory on this Windows build machine. No hardware is needed.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests
+.\.venv\Scripts\python.exe -B firmware/unbranded/test_u2.py
+.\tools\test_engine.ps1
+```
+
+The engine test compiles the local SkyGauge validator, scheduler, C3 interpreter and CAN driver with the mock TWAI bus. It exercises First Check, Extended and both responding and silent EA888 channels. See [the display notes](../firmware/unbranded/README.md) for U2 source preparation. The optional fresh-checkout directions below refer to earlier upstream tooling.
 
 ## Check the profiles with the actual upstream code
 
@@ -39,7 +55,7 @@ The script checks both shipped profiles against the JSON Schema. It compiles the
 
 ## Optional display build
 
-Only after confirming **S3 V3**, 16 MB flash, the expected PSRAM and the lack of an SD requirement, open an activated ESP-IDF 5.5.3 shell. Run `python tools/build_display.py` with Git and internet access. It creates a new checkout under `build/`, verifies the pinned revision, adds V3 defaults, configures the target, verifies the generated settings and builds the upstream screen software. It never flashes the display. The TT JSON is installed separately through a compatible vehicle importer. There is no C3 firmware target in this project.
+For the S3 V3 use the pinned revision, ESP-IDF 5.5.3 and V3 defaults described in the [USB bench record](usb-bench.md). Configure and verify the target and generated settings before building. The TT JSON is installed separately through a compatible vehicle importer.
 
 Keep the original device software until you have tested recovery options. Do not use an arbitrary release binary as a backup.
 

@@ -1,9 +1,11 @@
 {
   "target": "esp32c3",
   "role": "obd_adapter",
-  "evidence": "Seller hardware specification provided by owner. Board and installed firmware unverified.",
+  "evidence": "Seller wiring specification. Chip, flash and USB identified on the bench. CAN wiring, divider and termination have not been measured.",
+  "chip_revision": "v0.4",
+  "flash_bytes": 4194304,
   "programming_connector": "Micro USB",
-  "usb_bridge": null,
+  "usb_bridge": "Native USB Serial/JTAG",
   "usb_vehicle_power_isolation_verified": null,
   "can": {
     "transceiver": "SN65HVD230",
@@ -36,9 +38,23 @@
   },
   "specified_resistor_tolerance_percent": 0.1,
   "factory_firmware": {
+    "dashboard": "OBD2 Master",
+    "wifi_ap_observed": true,
+    "offers_11bit_500kbps": true,
+    "ble_observed": false,
     "version": null,
     "elm327_ble": null,
     "protocol_6_support": null,
     "ble_service_uuid": null
+  },
+  "tt_firmware": {
+    "device_name": "OBDII-TT8S",
+    "service_uuid": "FFF0",
+    "write_notify_uuid": "FFF1",
+    "engine_request": "7E0",
+    "engine_reply": "7E8",
+    "can_bps": 500000,
+    "elm_protocol": 6,
+    "vehicle_verified": false
   }
 }

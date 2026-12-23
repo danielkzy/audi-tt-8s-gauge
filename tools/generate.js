@@ -7,8 +7,12 @@ function emit(name,content) {
     if (fs.readFileSync(target,'utf8')!==content) throw new Error('Run node tools/generate.js to update '+name);
   } else fs.writeFileSync(target,content);
 }
-for(const [type,signals] of [['first',tt.first],['extended',tt.channels]]) {
-  emit('profiles/tt8s-'+type+'.vehicle.json', JSON.stringify(tt.profile(signals,type),null,2)+'\n');
+for(const [type,signals] of [['first',tt.first],['extended',tt.channels],['ea888',[...tt.channels,...tt.extra]]]) {
+  const profile=tt.profile(signals,type);
+  const json=JSON.stringify(profile,null,2)+'\n';
+  emit('profiles/tt8s-'+type+'.vehicle.json',json);
+  // The display's Files page stores the phone's filename verbatim.
+  if(type==='extended') emit('profiles/'+profile.id+'.json',json);
 }
 const read=f=>fs.readFileSync(path.join(root,'app',f),'utf8');
 if(fs.existsSync(path.join(root,'app','index.template.html'))) {

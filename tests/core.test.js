@@ -13,10 +13,65 @@ const support={
   '0120':frame('20',[255,255,255,255]),
   '0140':frame('40',[255,255,255,255])
 };
-test('the transport cannot send arbitrary service codes, custom requests or extra lines',()=>{
+test('the transport cannot send arbitrary service codes, unknown requests or extra lines',()=>{
   for (const s of ['04','0902','010C\r04','010D\n','220001','ATSH7E1','ATMA','ATZ','010C ','03','0110','',null])
     assert.throws(()=>tt.allow(s));
   for (const c of tt.channels) assert.equal(tt.allow('01'+c.pid),'01'+c.pid+'\r');
+});
+test('EA888 reads are restricted to the three 2.1 identifiers and isolated from inspection and faults',()=>{
+  assert.deepEqual(tt.extra.map(c=>c.req),['221040','221041','2210BC']);
+  for(const c of tt.extra) {
+    assert.equal(tt.allow(c.req),c.req+'\r');
+    assert.throws(()=>tt.allowInfo(c.req));
+    assert.throws(()=>tt.allowFaults(c.req));
+  }
+  for(const cmd of ['221042','22028D','2210bc','22104001','221040\r221041','2E1040','2210BC '])
+    assert.throws(()=>tt.allow(cmd));
+  for(const id of ['TT8S BLE 2.1\r','TT8S BLE 2.10']) assert.ok(tt.supportsExtras(id));
+  for(const id of ['TT8S BLE 2.0','TT8S BLE 2.01','TT8S BLE 2.1\rOK','ELM327 v2.1',null])
+    assert.equal(tt.supportsExtras(id),false);
+});
+test('EA888 responses require one unambiguous, exact 7E8 positive reply for the requested DID',()=>{
+  const line='7E8 05 62 10 40 80 01';
+  assert.deepEqual(tt.parse(line+'\r>','1040'),[128,1]);
+  assert.deepEqual(tt.parse('7e8056210bc00ff','10BC'),[0,255]);
+  for(const reply of ['NO DATA','?','7E8 03 7F 22 31','7E9 05 62 10 40 80 01',
+    '7E8046210408001','7E8054110408001','7E8056210418001','7E80562104080','7E805621040800100',
+    '7E805621040XY01',line+'\r'+line,line+'\rNO DATA',null])
+    assert.equal(tt.parse(reply,'1040'),null,reply);
+  assert.equal(tt.parse('7E8056210428001','1042'),null);
+});
+test('audi.cs742 16-bit words preserve unsigned RPM and EGT and signed charge-air temperature',()=>{
+  const cases=[
+    ['1040',0,0],['1040',65535,399994],['1040',32768,200000.05175860226],
+    ['1041',0,144],['1041',0xC000,47.9995904],['1041',0x8000,-48.0008192],
+    ['1041',0xFFFF,143.9941406],['1041',0x7FFF,335.9949598],
+    ['10BC',0,-273.15],['10BC',12500,508.1],['10BC',16000,726.85]
+  ];
+  for(const [did,word,expected] of cases) {
+    const frame='7E80562'+did+word.toString(16).padStart(4,'0');
+    const value=tt.decode(tt.byPid[did],tt.parse(frame,did));
+    assert.ok(Math.abs(value-expected)<1e-7,did+' '+word+' got '+value);
+  }
+});
+test('2.1 preserves all 13 standard definitions and only selected extras enter a matched profile',()=>{
+  const extended=require('../profiles/tt8s-extended.vehicle.json');
+  const p=require('../profiles/tt8s-ea888.vehicle.json');
+  assert.deepEqual(p,tt.profile([...tt.channels,...tt.extra],'ea888'));
+  assert.deepEqual(p.bus,extended.bus);
+  assert.equal(p.defaults,'none');
+  assert.deepEqual(p.signals.slice(0,13),extended.signals);
+  assert.deepEqual(p.signals.slice(13).map(c=>[c.id,c.unit,c.period_ms,c.src[0].req,c.src[0].len]),[
+    ['veh.turbo_rpm','rpm',1000,'221040',2],
+    ['veh.charge_air_c','C',1000,'221041',2],
+    ['veh.egt_c','C',1000,'2210BC',2]
+  ]);
+  for(let mask=0;mask<8;mask++) {
+    const include=tt.extra.filter((c,i)=>mask & (1<<i));
+    const matched=tt.profile([...tt.first,...include],'matched');
+    assert.deepEqual(matched.signals.map(c=>c.src[0].req),['010C','0105',...include.map(c=>c.req)]);
+  }
+  for(const type of ['first','extended']) assert.throws(()=>tt.profile([...tt.first,...tt.extra],type));
 });
 test('header, echo, padding, decimal offsets and no answer',()=>{
   assert.deepEqual(tt.parse('010C\rSEARCHING...\r7E9 04 41 0C 01 23\r7e8 04 41 0c 31 20 00 00 00\r>','0C'),[49,32]);
@@ -153,6 +208,53 @@ test('ambiguous adapter identification stops after one request',async()=>{
     const sent=[];
     await assert.rejects(tt.inspectAdapter(async cmd=>{sent.push(cmd);return identity;}),/adapter ID/);
     assert.deepEqual(sent,['ATI']);
+  }
+});
+test('fault check is isolated, requires TT8S 2.x and only requests the three read services',async()=>{
+  for (const cmd of ['04','03\r04','0a','0100','010C','03 ','ATZ','ATDPN','ATSH7E1','220001',null])
+    assert.throws(()=>tt.allowFaults(cmd));
+  for (const cmd of ['03','07','0A']) {
+    assert.throws(()=>tt.allowInfo(cmd));
+    assert.throws(()=>tt.allow(cmd));
+    assert.equal(tt.allowFaults(cmd),cmd+'\r');
+  }
+  for (const id of ['TT8S BLE 1.1','TT8S BLE 2.0\rOK','ELM327']) {
+    const sent=[];
+    await assert.rejects(tt.readFaults(async cmd=>{sent.push(cmd);return id;}),/TT8S BLE 2/);
+    assert.deepEqual(sent,['ATI']);
+  }
+  const sent=[];
+  const results=await tt.readFaults(async cmd=>{
+    sent.push(cmd);
+    tt.allowFaults(cmd);
+    return ({ATI:'TT8S BLE 2.0\r','03':'7E8 04 43 01 01 33\r','07':'7E8 02 47 00\r','0A':'NO DATA\r'})[cmd]||'OK\r';
+  });
+  assert.deepEqual(results,[['P0133'],[],null]);
+  assert.deepEqual(sent,['ATI','ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0','03','07','0A']);
+});
+test('fault replies check exact length, count, mode, sequence and engine address',()=>{
+  assert.deepEqual(tt.parseFaults('7E8 02 43 00\r>','03'),[]);
+  assert.deepEqual(tt.parseFaults('7E8 06 4A 02 20 0B C1 58\r>','0A'),['P200B','U0158']);
+  assert.deepEqual(tt.parseFaults('7E8 10 08 43 03 01 33 04 20\r7E8 21 03 00\r>','03'),
+    ['P0133','P0420','P0300']);
+  assert.deepEqual(tt.parseFaults('7E8 06 47 02 41 01 80 11\r>','07'),['C0101','B0011']);
+  for (const msg of ['NO DATA','?','7E8 03 7F 03 11','7E9 02 43 00','7E8 02 47 00',
+    '7E8 02 43 00\r7E8 02 43 00','7E8 02 43 01','7E8 04 43 01 00 00','7E8 04 43 01 01',
+    '7E8 04 43 00 01 33','7E8 10 08 43 03 01 33 04 20\r7E8 22 03 00',
+    '7E8 10 08 43 03 01 33 04 20\r7E8 21 03','7E8 10 08 43 03 01 33 04 20',
+    '7E8 10 08 43 03 01 33 04 20\r7E9 21 03 00','7E8 02 43 00\rNO DATA'])
+    assert.equal(tt.parseFaults(msg,'03'),null,msg);
+  assert.equal(tt.parseFaults('7E8 02 44 00','04'),null);
+});
+test('all valid fault counts including ISO-TP sequence wrap, with 64 codes maximum',()=>{
+  const hex=b=>b.toString(16).toUpperCase().padStart(2,'0');
+  for (let n=0;n<=65;n++) {
+    const payload=[0x43,n];
+    for(let i=1;i<=n;i++) payload.push(3,i);
+    const frames=[payload.length<8?[payload.length,...payload.splice(0)]:[16,payload.length,...payload.splice(0,6)]];
+    while(payload.length) frames.push([32+(frames.length%16),...payload.splice(0,7)]);
+    const reply=frames.map(bytes=>'7E8 '+bytes.map(hex).join(' ')).join('\r')+'\r>';
+    assert.deepEqual(tt.parseFaults(reply,'03'),n===65 ? null : Array.from({length:n},(_,i)=>'P03'+hex(i+1)));
   }
 });
 test('seller GPIO mapping belongs to the C3 only and cannot override TT protocol 6',()=>{

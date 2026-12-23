@@ -1,0 +1,455 @@
+{
+  "schema": "skygauge.vehicle/1",
+  "id": "custom.tt8s.ea888",
+  "rev": 1,
+  "name": "TT 8S EA888 test",
+  "defaults": "none",
+  "bus": {
+    "proto": 6,
+    "hdr": "7E0",
+    "gap_ms": 60,
+    "check_connection": "0100"
+  },
+  "signals": [
+    {
+      "id": "obd.rpm",
+      "unit": "rpm",
+      "rate": "round",
+      "period_ms": 250,
+      "src": [
+        {
+          "req": "010C",
+          "len": 2,
+          "expr": "(A*256+B)/4",
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be"
+            ],
+            [
+              "k",
+              4
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.coolant_temp",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1300,
+      "src": [
+        {
+          "req": "0105",
+          "len": 1,
+          "expr": "A-40",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              40
+            ],
+            "-"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.oil_temp",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1600,
+      "src": [
+        {
+          "req": "015C",
+          "len": 1,
+          "expr": "A-40",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              40
+            ],
+            "-"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.intake_temp",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1300,
+      "src": [
+        {
+          "req": "010F",
+          "len": 1,
+          "expr": "A-40",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              40
+            ],
+            "-"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.speed",
+      "unit": "km/h",
+      "rate": "round",
+      "period_ms": 500,
+      "src": [
+        {
+          "req": "010D",
+          "len": 1,
+          "expr": "A",
+          "rpn": [
+            [
+              "A",
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.throttle",
+      "unit": "%",
+      "rate": "round",
+      "period_ms": 650,
+      "src": [
+        {
+          "req": "0111",
+          "len": 1,
+          "expr": "A*100/255",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              100
+            ],
+            "*",
+            [
+              "k",
+              255
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.load",
+      "unit": "%",
+      "rate": "round",
+      "period_ms": 700,
+      "src": [
+        {
+          "req": "0104",
+          "len": 1,
+          "expr": "A*100/255",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              100
+            ],
+            "*",
+            [
+              "k",
+              255
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obd.battery_voltage",
+      "unit": "mV",
+      "rate": "round",
+      "period_ms": 2000,
+      "src": [
+        {
+          "req": "0142",
+          "len": 2,
+          "expr": "A*256+B",
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.map_kpa",
+      "name": "Manifold abs.",
+      "unit": "kPa",
+      "rate": "round",
+      "period_ms": 400,
+      "src": [
+        {
+          "req": "010B",
+          "len": 1,
+          "expr": "A",
+          "rpn": [
+            [
+              "A",
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.baro_kpa",
+      "name": "Barometric",
+      "unit": "kPa",
+      "rate": "round",
+      "period_ms": 5000,
+      "src": [
+        {
+          "req": "0133",
+          "len": 1,
+          "expr": "A",
+          "rpn": [
+            [
+              "A",
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.spark_deg",
+      "name": "Timing advance",
+      "unit": "deg",
+      "rate": "round",
+      "period_ms": 500,
+      "src": [
+        {
+          "req": "010E",
+          "len": 1,
+          "expr": "A/2-64",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              2
+            ],
+            "/",
+            [
+              "k",
+              64
+            ],
+            "-"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.stft_b1",
+      "name": "Short trim B1",
+      "unit": "%",
+      "rate": "round",
+      "period_ms": 1200,
+      "src": [
+        {
+          "req": "0106",
+          "len": 1,
+          "expr": "(A-128)*100/128",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              128
+            ],
+            "-",
+            [
+              "k",
+              100
+            ],
+            "*",
+            [
+              "k",
+              128
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.ltft_b1",
+      "name": "Long trim B1",
+      "unit": "%",
+      "rate": "round",
+      "period_ms": 2400,
+      "src": [
+        {
+          "req": "0107",
+          "len": 1,
+          "expr": "(A-128)*100/128",
+          "rpn": [
+            [
+              "A",
+              0
+            ],
+            [
+              "k",
+              128
+            ],
+            "-",
+            [
+              "k",
+              100
+            ],
+            "*",
+            [
+              "k",
+              128
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.turbo_rpm",
+      "name": "Turbo speed",
+      "unit": "rpm",
+      "rate": "round",
+      "period_ms": 1000,
+      "src": [
+        {
+          "req": "221040",
+          "len": 2,
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be"
+            ],
+            [
+              "k",
+              399994
+            ],
+            "*",
+            [
+              "k",
+              65535
+            ],
+            "/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.charge_air_c",
+      "name": "Charge air",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1000,
+      "src": [
+        {
+          "req": "221041",
+          "len": 2,
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be",
+              "s"
+            ],
+            [
+              "k",
+              58.594
+            ],
+            "*",
+            [
+              "k",
+              10000
+            ],
+            "/",
+            [
+              "k",
+              144
+            ],
+            "+"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veh.egt_c",
+      "name": "Exhaust gas",
+      "unit": "C",
+      "rate": "round",
+      "period_ms": 1000,
+      "src": [
+        {
+          "req": "2210BC",
+          "len": 2,
+          "rpn": [
+            [
+              "R",
+              0,
+              16,
+              "be"
+            ],
+            [
+              "k",
+              0.625
+            ],
+            "*",
+            [
+              "k",
+              10
+            ],
+            "/",
+            [
+              "k",
+              -273.15
+            ],
+            "+"
+          ]
+        }
+      ]
+    }
+  ]
+}

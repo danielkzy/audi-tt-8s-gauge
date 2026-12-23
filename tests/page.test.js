@@ -52,6 +52,25 @@ test('standalone demo, unavailable Bluetooth, CSV and a clean stop',async()=>{
   const csv=await downloads[0].data.text();
   assert.equal(csv.trim().split('\r\n').length,1+3*13);
   assert.ok(!csv.includes('live,'));
+  assert.doesNotMatch(csv,/,0x22[0-9A-F]{4},/);
+});
+test('opt-in demo exercises the three EA888 decoders and logs all 16 channels',async()=>{
+  const {fields:f,downloads,tick}=start();
+  f.extras.checked=true;
+  f.demo.onclick();tick();
+  assert.equal(f.extras.disabled,true);
+  assert.equal(f.available.textContent,'16 / 16 seen');
+  for(const key of ['charge','egt','turbo']) assert.match(f[key].textContent,/^\d+$/);
+  assert.equal(f.matched.disabled,true);
+  f.demo.onclick();
+  assert.equal(f.extras.disabled,false);
+  assert.equal(f.charge.textContent,'—');
+  f.csv.onclick();
+  const csv=await downloads[0].data.text();
+  assert.equal(csv.trim().split('\r\n').length,1+2*16);
+  assert.match(csv,/,0x221040,turbo,[0-9.]+,rpm,0x3E80/);
+  assert.match(csv,/,0x221041,charge,47\.9996,C,0xC000/);
+  assert.match(csv,/,0x2210BC,egt,508\.1,C,0x30D4/);
 });
 test('two live responses per channel unlock only a matching subset',async()=>{
   let support=0, polls=0;
@@ -91,6 +110,81 @@ test('two live responses per channel unlock only a matching subset',async()=>{
   assert.ok(csv.includes('live,')&&!csv.includes('demo,'));
 });
 
+// Exercise the real transport and poller with fragmented replies and a synthetic clock.
+async function liveSession(overrides={},optIn=true) {
+  const attr=new EventTarget(), tx=[];
+  const answers={ATI:'TT8S BLE 2.1','0100':'7E8 06 41 00 08 10 00 00',
+    '010C':'7E8 04 41 0C 0F A0','0105':'7E8 03 41 05 82',
+    '221040':'7E8 05 62 10 40 40 00','221041':'7E8 05 62 10 41 C0 00',
+    '2210BC':'7E8 05 62 10 BC 30 00',...overrides};
+  attr.properties={notify:true,write:true};
+  attr.startNotifications=async()=>{};
+  attr.writeValueWithResponse=async data=>{
+    const cmd=new TextDecoder().decode(data).trim();
+    tx.push(cmd);
+    const value=answers[cmd]??'OK';
+    const response=typeof value==='function'?value():value;
+    for(const packet of (response+'\r>').match(/[\s\S]{1,8}/g)) {
+      attr.value=new DataView(new TextEncoder().encode(packet).buffer);
+      attr.dispatchEvent(new Event('characteristicvaluechanged'));
+    }
+  };
+  const device=new EventTarget();
+  device.gatt={connected:true,connect:async()=>({getPrimaryService:async()=>({getCharacteristics:async()=>[attr]})}),disconnect(){this.connected=false;}};
+  const {fields:f,downloads,tick}=start({requestDevice:async options=>{
+    if(optIn) assert.equal(options.filters[0].name,'OBDII-TT8S');
+    return device;
+  }});
+  f.extras.checked=optIn;
+  const flow=f.connect.onclick();
+  assert.equal(f.extras.disabled,true);
+  for(let i=0;i<32;i++) {
+    await new Promise(resolve=>setImmediate(resolve));
+    tick();
+  }
+  assert.equal(f.mode.textContent,'Live · OBD',f.notice.textContent);
+  assert.equal(f.matched.disabled,false);
+  const snapshot={};
+  for(const key of ['turbo','charge','egt','available','notice']) snapshot[key]=f[key].textContent;
+  await f.connect.onclick();await flow;
+  assert.equal(f.extras.disabled,false);
+  f.matched.onclick();f.csv.onclick();
+  const requests=JSON.parse(await downloads[0].data.text()).signals.map(s=>s.src[0].req);
+  return {tx,snapshot,requests,csv:await downloads[1].data.text()};
+}
+test('only enabled sessions with a compatible adapter send EA888 requests',async()=>{
+  const standard=await liveSession({},false);
+  assert.ok(!standard.tx.includes('ATI'));
+  assert.ok(!standard.tx.some(cmd=>cmd.startsWith('22')));
+  const older=await liveSession({ATI:'TT8S BLE 2.0'});
+  assert.equal(older.tx[0],'ATI');
+  assert.ok(!older.tx.some(cmd=>cmd.startsWith('22')));
+  assert.match(older.snapshot.notice,/Standard readings only/);
+  assert.deepEqual(older.requests,['010C','0105']);
+  const {tx,snapshot,requests,csv}=await liveSession();
+  assert.equal(tx[0],'ATI');
+  assert.deepEqual(requests,['010C','0105','221040','221041','2210BC']);
+  assert.equal(snapshot.available,'5 / 16 seen');
+  assert.equal(snapshot.turbo,'100000');
+  assert.equal(snapshot.charge,'48');
+  assert.equal(snapshot.egt,'495');
+  assert.match(csv,/live,.*0x221041,charge,47\.9996,C,0xC000/);
+});
+test('optional misses are isolated from engine loss and one reply cannot unlock a profile channel',async()=>{
+  let count=0;
+  const {tx,requests,csv}=await liveSession({
+    '0100':'7E8 06 41 00 08 18 00 00','010D':'NO DATA',
+    '221040':'NO DATA','221041':'7E8 05 62 10 40 C0 00',
+    '2210BC':()=>count++===0?'?':count===2?'7E8 05 62 10 BC 30 00':'NO DATA'
+  });
+  for(const cmd of ['010D','221040','221041']) assert.equal(tx.filter(x=>x===cmd).length,3);
+  assert.equal(count,5);
+  assert.ok(tx.filter(cmd=>cmd==='010C').length>5);
+  assert.deepEqual(requests,['010C','0105']);
+  assert.equal(csv.split(',0x2210BC,').length,2);
+  assert.doesNotMatch(csv,/,0x22104[01],/);
+});
+
 test('bench button sends only two BLE identity queries, disconnects and keeps the session intact',async()=>{
   const attr=new EventTarget(), tx=[];
   attr.properties={notify:true,write:true};
@@ -122,4 +216,65 @@ test('bench button sends only two BLE identity queries, disconnects and keeps th
   f.csv.onclick();
   const csv=await downloads[0].data.text();
   assert.ok(!csv.includes('ELM')&&!csv.includes('live,'));
+});
+
+test('one-shot engine check preserves the log, decodes split packets and distinguishes unavailable data',async()=>{
+  const attr=new EventTarget(), tx=[];
+  const answers={ATI:'TT8S BLE 2.0','03':'7E8 10 08 43 03 01 33 04 20\r7E8 21 03 00','07':'7E8 02 47 00','0A':'NO DATA'};
+  attr.properties={notify:true,write:true};
+  attr.startNotifications=async()=>{};
+  attr.writeValueWithResponse=async data=>{
+    const cmd=new TextDecoder().decode(data).trim();
+    tx.push(cmd);
+    for(const packet of ((answers[cmd]||'OK')+'\r>').match(/[\s\S]{1,7}/g)) {
+      attr.value=new DataView(new TextEncoder().encode(packet).buffer);
+      attr.dispatchEvent(new Event('characteristicvaluechanged'));
+    }
+  };
+  const device=new EventTarget();
+  device.gatt={connected:true,connect:async()=>({getPrimaryService:async id=>{
+    assert.equal(id,0xfff0);return {getCharacteristics:async()=>[attr]};
+  }}),disconnect(){this.connected=false;}};
+  const {fields:f,downloads,tick}=start({requestDevice:async options=>{
+    assert.equal(options.filters[0].name,'OBDII-TT8S');
+    return device;
+  }});
+  f.demo.onclick();tick();
+  assert.equal(f.faultCheck.disabled,true);
+  f.demo.onclick();
+  const previous=f.info.textContent;
+  const flow=f.faultCheck.onclick();
+  assert.ok(f.demo.disabled && f.connect.disabled && f.inspect.disabled);
+  await flow;
+  assert.equal(device.gatt.connected,false);
+  assert.deepEqual(tx,['ATI','ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0','03','07','0A']);
+  assert.equal(f.faultList.hidden,false);
+  assert.equal(f.stored.textContent,'P0133 P0420 P0300');
+  assert.equal(f.pending.textContent,'None reported');
+  assert.equal(f.permanent.textContent,'Unavailable');
+  assert.equal(f.info.textContent,previous);
+  assert.ok(!f.demo.disabled && !f.connect.disabled && !f.inspect.disabled);
+  f.csv.onclick();
+  assert.ok(!(await downloads[0].data.text()).includes('P0133'));
+  for(const k of ['03','07','0A']) answers[k]='NO DATA';
+  await f.faultCheck.onclick();
+  assert.equal(f.stored.textContent,'Unavailable');
+  assert.match(f.faultReport.textContent,/No valid replies/);
+  answers.ATI='TT8S BLE 1.1';
+  await f.faultCheck.onclick();
+  assert.equal(f.faultList.hidden,true);
+  assert.match(f.faultReport.textContent,/2\.x/);
+  assert.equal(tx.at(-1),'ATI');
+});
+
+test('cancel while selecting a dongle prevents a late connection',async()=>{
+  let resolve,connected=false;
+  const {fields:f}=start({requestDevice:()=>new Promise(done=>resolve=done)});
+  const pending=f.faultCheck.onclick();
+  await f.faultCheck.onclick();
+  resolve({gatt:{connect(){connected=true;}}});
+  await pending;
+  assert.equal(connected,false);
+  assert.equal(f.connect.disabled,false);
+  assert.match(f.faultReport.textContent,/cancelled/);
 });

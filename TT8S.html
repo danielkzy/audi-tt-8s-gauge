@@ -40,11 +40,33 @@ button:disabled{opacity:.54;cursor:default}button:enabled:hover{filter:brightnes
 #report.error{border-color:#ff9988;color:#ffb4a8}
 .hint,.records p,details p{font-size:13px;color:var(--fine);line-height:1.5}.hint{min-height:39px;margin:12px 1px 0}.hint.error{color:#ffb4a8}
 .records{margin-top:16px;padding:16px 18px}.records p{margin-top:4px}
+.ea888{margin-top:16px;padding:12px 18px 14px}.ea888 .section-head{flex-wrap:wrap;gap:2px 14px}
+.ea888 label{display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px;cursor:pointer}
+.ea888 input{width:18px;height:18px;accent-color:var(--warm);margin:0}
+.ea888 input:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+.ea888 p{color:var(--fine);font-size:13px;line-height:1.5;margin-top:9px}
+#extraList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+#extraList .row{align-items:flex-start;flex-direction:column;gap:0;border:0;padding-top:10px}
+#extraList strong{font-size:24px;letter-spacing:-.5px}
+.faults{margin-top:16px}.faults .records{margin-top:0}#faultCheck{flex-shrink:0}
+#faultList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:1px solid var(--line);margin:0 18px;padding:14px 0 0}
+#faultList[hidden]{display:none}
+#faultList dt{color:var(--fine);font-size:12px;letter-spacing:.7px;text-transform:uppercase}
+#faultList dd{margin:4px 0 0;font-size:15px;font-weight:600}
+#faultList dd.codes{font-family:Consolas,monospace;color:var(--warm);word-spacing:3px}
+#faultList dd.missing,#faultReport.error{color:#ffb4a8}
+#faultReport{font-size:13px;line-height:1.5;color:var(--fine);padding:0 18px 15px}
+#faultList:not([hidden])+#faultReport{padding-top:8px}
 details{margin-top:16px;border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:500}details p{max-width:80ch;margin:10px 0}
 footer{border-top:1px solid var(--line);padding:16px 0;color:#9098a3;font-size:10px}
 @media(max-width:740px){.layout{grid-template-columns:1fr;gap:12px}main{max-width:510px;padding-top:14px;width:calc(100% - 24px)}header{margin:0 3px 12px}
 .dial{padding:4px 14px 14px}svg{width:min(100%,330px);margin-bottom:8px}.hero{gap:9px}.tile{padding:12px 14px 10px}.tile strong{font-size:29px}.records{align-items:stretch;flex-direction:column;padding:14px;margin-top:12px}.exports button{flex:1}.row{min-height:37px}.model{font-size:10px;letter-spacing:.5px;margin-left:1px}.label{font-size:10px}.data{gap:10px}.primary button,.exports button{font-size:13px;padding:8px 9px}}
 @media(max-width:380px){.model{display:none}.tile{padding:11px}.label{letter-spacing:.4px}.unit{font-size:11px}.primary{gap:6px}}
+@media(max-width:740px){.ea888{margin-top:12px;padding:10px 14px 14px}#extraList strong{font-size:20px}
+.faults{margin-top:12px}#faultList{grid-template-columns:1fr;gap:10px;margin:0 14px}
+#faultList div{display:grid;grid-template-columns:96px 1fr;gap:8px}#faultList dt{padding-top:2px}#faultList dd{margin:0;text-align:right}
+#faultReport{padding:7px 14px 14px}}
+@media(max-width:420px){#extraList{display:block;border:0}#extraList .row{flex-direction:row;align-items:center;border-top:1px solid var(--line);padding:0}#extraList strong{font-size:16px}}
 </style>
 </head>
 <body>
@@ -86,20 +108,47 @@ footer{border-top:1px solid var(--line);padding:16px 0;color:#9098a3;font-size:1
   </section>
 </section>
 </div>
+<section class="panel ea888" aria-labelledby="eaTitle">
+  <div class="section-head">
+    <h2 id="eaTitle">EA888 · Experimental</h2>
+    <label><input type="checkbox" id="extras" aria-describedby="eaHint" autocomplete="off">Include in session</label>
+  </div>
+  <div id="extraList"></div>
+  <p id="eaHint">Live readings require TT8S BLE 2.1. Exhaust gas refers to the post-catalyst value. Check all three readings against a reference on this car.</p>
+</section>
 <section class="panel records">
   <div><h2 id="session">Session log</h2><p id="info">No samples recorded</p></div>
   <div class="exports"><button id="csv" disabled>Save CSV</button><button id="matched" disabled>Save gauge profile</button></div>
+</section>
+<section class="panel faults" aria-labelledby="fault-title">
+  <div class="records">
+    <div>
+      <h2 id="fault-title">Engine fault codes</h2>
+      <p id="faultHint">Park, switch on the ignition and turn off the round display. This check never clears codes.</p>
+    </div>
+    <button id="faultCheck" aria-describedby="faultHint">Read engine codes</button>
+  </div>
+  <div aria-live="polite" aria-atomic="true">
+    <dl id="faultList" hidden>
+      <div><dt>Stored</dt><dd id="stored"></dd></div>
+      <div><dt>Pending</dt><dd id="pending"></dd></div>
+      <div><dt>Permanent</dt><dd id="permanent"></dd></div>
+    </dl>
+    <p id="faultReport" hidden></p>
+  </div>
 </section>
 <details>
 <summary>Set up the adapter and save readings</summary>
 <p>For a bench check, leave the adapter out of the car and first confirm that it supports USB-only power. Select Check adapter only to read the Bluetooth adapter ID and protocol. This check leaves the settings alone, sends no engine requests and disconnects. A reported protocol is not a live vehicle test.</p>
 <p>Connect to car selects protocol 6, which some adapters remember. Confirm the firmware supports 11-bit CAN at 500 kbps first. Keep the TVS protection fitted. Do not power the adapter from both USB and the car unless the seller confirms this is supported.</p>
-<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
+<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool does not clear codes or change vehicle settings.</p>
+<p>To try the three EA888 readings, check Include in session before starting a demo or connecting to OBDII-TT8S. Charge air refers to the compressor outlet and exhaust gas to the area after the catalytic converter. The ECU may calculate these values. Their meanings and scales still need verification on this TT. Older firmware continues with standard readings only.</p>
+<p>For a separate fault check, stop logging and select Read engine codes. Choose OBDII-TT8S with TT8S BLE 2.x firmware. The page checks emissions-related codes from the engine ECU and disconnects. Other modules are outside this check. “Unavailable” means the ECU did not return a complete, valid reply for that category. Save a screenshot to keep the codes. The sample CSV contains only sensor readings.</p>
 <p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
 <p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
 <p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
 </details>
-<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.2</span></footer>
+<footer>READ-ONLY &nbsp; / &nbsp; 01 · 03 · 07 · 0A · 22 <span>TT 8S &nbsp;·&nbsp; v0.4</span></footer>
 </main>
 <script>/* TT 8S | single source of truth for SkyGauge profiles and the offline logger. */
 'use strict';
@@ -133,14 +182,30 @@ const TT = (() => {
   };
   const channels = defs.map(([id,pid,len,ms,label,unit,key,rule]) => {
     const [expr,rpn] = formulas[rule];
-    return {id, pid, len, ms, label, unit, key, expr, rpn};
+    return {id, pid, req:'01'+pid, len, ms, label, unit, key, expr, rpn};
   });
+  // audi.cs742 rev 1. Keep the supplied scale constants and operation order.
+  // These DIDs are independent of Mode 01 discovery and unverified on this TT.
+  const extra = [
+    {id:'veh.turbo_rpm', pid:'1040', key:'turbo', label:'Turbo speed', unit:'rpm',
+      rpn:[AB,k(399994),'*',k(65535),'/']},
+    {id:'veh.charge_air_c', pid:'1041', key:'charge', label:'Charge air', unit:'C',
+      rpn:[['R',0,16,'be','s'],k(58.594),'*',k(10000),'/',k(144),'+']},
+    {id:'veh.egt_c', pid:'10BC', key:'egt', label:'Exhaust gas', unit:'C',
+      rpn:[AB,k(0.625),'*',k(10),'/',k(-273.15),'+']}
+  ].map(c=>({...c,req:'22'+c.pid,len:2,ms:1000}));
+  const all = [...channels,...extra];
   const first = channels.slice(0,2);
-  const byPid = Object.fromEntries(channels.map(c => [c.pid,c]));
+  const byPid = Object.fromEntries(all.map(c => [c.pid,c]));
+  function supportsExtras(identity) {
+    return typeof identity==='string' && /^TT8S BLE 2\.[1-9]\d*$/.test(identity.trim());
+  }
   function profile(set, type) {
-    const titles = {first:'TT 8S First Check', extended:'TT 8S CHHC', matched:'TT 8S Detected'};
+    const titles = {first:'TT 8S First Check', extended:'TT 8S CHHC', matched:'TT 8S Detected',
+      ea888:'TT 8S EA888 test'};
+    const permitted = type==='ea888' || type==='matched' ? all : channels;
     if (!Object.hasOwn(titles,type) || !first.every(c => set.includes(c)) ||
-        set.some(c=>!channels.includes(c)) || new Set(set).size !== set.length)
+        set.some(c=>!permitted.includes(c)) || new Set(set).size !== set.length)
       throw new Error('A profile needs verified RPM and coolant channels.');
     return {
       schema:'skygauge.vehicle/1', id:'custom.tt8s.'+type, rev:1, name:titles[type],
@@ -149,7 +214,7 @@ const TT = (() => {
       signals:set.map(c => ({
         id:c.id, ...(c.id.startsWith('veh.') ? {name:c.label} : {}), unit:c.unit,
         rate:'round', period_ms:type==='first' ? (c.pid==='0C' ? 500 : 1500) : c.ms,
-        src:[{req:'01'+c.pid,len:c.len,expr:c.expr,rpn:c.rpn}]
+        src:[{req:c.req,len:c.len,...(c.expr ? {expr:c.expr} : {}),rpn:c.rpn}]
       }))
     };
   }
@@ -160,7 +225,11 @@ const TT = (() => {
     for (const op of c.rpn) {
       if (Array.isArray(op)) {
         if (op[0]==='A') stack.push(data[op[1]]);
-        else if (op[0]==='R') stack.push(data[0]*256+data[1]);
+        else if (op[0]==='R') {
+          // Only 16-bit big-endian reads occur in our fixed definitions.
+          const raw=data[0]*256+data[1];
+          stack.push(op[4]==='s' && raw>=0x8000 ? raw-0x10000 : raw);
+        }
         else if (op[0]==='k') stack.push(op[1]);
         else throw new Error('Unknown operand');
       } else {
@@ -180,14 +249,20 @@ const TT = (() => {
   // Restrict the transport to adapter setup, three support bitmaps and the fixed sensors.
   const init = ['ATE0','ATL0','ATS1','ATH1','ATSP6','ATCAF1','ATSH7E0'];
   const blocks=['00','20','40'];
-  const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...channels.map(c=>'01'+c.pid)]);
+  const commands=new Set([...init,...blocks.map(pid=>'01'+pid),...all.map(c=>c.req)]);
   const infoCommands=new Set(['ATI','ATDPN']);
+  const faultModes=['03','07','0A'];
+  const faultCommands=new Set(['ATI',...init,...faultModes]);
   function allow(cmd) {
     if (!commands.has(cmd)) throw new Error('Command outside the fixed read list');
     return cmd+'\r';
   }
   function allowInfo(cmd) {
     if (!infoCommands.has(cmd)) throw new Error('Adapter inspection permits only ATI and ATDPN');
+    return cmd+'\r';
+  }
+  function allowFaults(cmd) {
+    if (!faultCommands.has(cmd)) throw new Error('Command outside the engine fault check');
     return cmd+'\r';
   }
   // Inspect only the adapter. Do not issue a reset, a protocol selection or an OBD query.
@@ -212,9 +287,18 @@ const TT = (() => {
       detail='Different protocol selected. Check protocol 6 support before connecting to the TT.';
     return {identity,protocol,detail};
   }
+  // TT8S BLE 2.1 returns one unpadded 7E8 single frame for these DIDs.
+  // Reject extra lines, negatives, other identifiers and partial responses.
+  function parseDid(text,pid) {
+    if (typeof text!=='string') return null;
+    const s=text.trim().replace(/>$/,'').trim().replace(/[ \t]/g,'').toUpperCase();
+    if (!/^7E80562[0-9A-F]{8}$/.test(s) || s.slice(7,11)!==pid) return null;
+    return [parseInt(s.slice(11,13),16),parseInt(s.slice(13),16)];
+  }
   // ATH1 with automatic CAN formatting: 7E8, single-frame length, 41, PID, payload.
   // Ignore echoes, other ECUs and truncated replies. Never use an arbitrary first match.
   function parse(text,pid) {
+    if (extra.includes(byPid[pid])) return parseDid(text,pid);
     const n=blocks.includes(pid) ? 4 : byPid[pid]?.len;
     if (!n) return null;
     const matches=[];
@@ -234,12 +318,59 @@ const TT = (() => {
       set.add((parseInt(base,16)+i+1).toString(16).padStart(2,'0').toUpperCase());
     return set;
   }
-  async function discover(ask) {
+  async function setupEngine(ask) {
     for (const cmd of init) {
       const reply=await ask(cmd);
       if(!reply.toUpperCase().split(/[\r\n>]+/).some(s=>s.trim()==='OK'))
         throw new Error('Adapter rejected '+cmd+'. Check ELM327 BLE firmware.');
     }
+  }
+  // TT8S BLE 2.x sends unpadded, header-on ISO-TP frames. An empty list requires
+  // a complete positive response with count zero. Missing or corrupt data is null.
+  function parseFaults(text,mode) {
+    if (!faultModes.includes(mode) || typeof text!=='string' || text.length>1024) return null;
+    const lines=text.trim().replace(/>$/,'').trim().toUpperCase().split(/[\r\n]+/);
+    if (lines.length>19) return null;
+    const payload=[];
+    let length;
+    for (const [i,line] of lines.entries()) {
+      if (!/^7E8(?: [A-F0-9]{2}){2,8}$/.test(line)) return null;
+      const frame=line.slice(4).split(' ').map(x=>parseInt(x,16));
+      const pci=frame.shift();
+      if (!i) {
+        if (pci===0x10) {
+          length=frame.shift();
+          if (length<8 || length>130 || frame.length!==6) return null;
+        } else {
+          length=pci;
+          if (length>7 || frame.length!==length) return null;
+        }
+      } else if (pci!==(0x20 | (i & 15)) || frame.length!==Math.min(7,length-payload.length)) {
+        return null;
+      }
+      payload.push(...frame);
+    }
+    if (payload.length!==length || payload[0]!==0x40+parseInt(mode,16) ||
+        length!==2+2*payload[1]) return null;
+    const codes=[];
+    for (let i=2;i<length;i+=2) {
+      const word=payload[i]*256+payload[i+1];
+      if (!word) return null;
+      codes.push('PCBU'[word>>14]+(word&0x3fff).toString(16).toUpperCase().padStart(4,'0'));
+    }
+    return codes;
+  }
+  async function readFaults(ask) {
+    if (!/^TT8S BLE 2\.\d+$/.test((await ask('ATI')).trim()))
+      throw new Error('Select OBDII-TT8S with TT8S BLE 2.x firmware to read engine codes.');
+    await setupEngine(ask);
+    const results=[];
+    for (const mode of faultModes)
+      results.push(parseFaults(await ask(mode),mode));
+    return results;
+  }
+  async function discover(ask) {
+    await setupEngine(ask);
     const supported=new Set();
     for(const base of blocks) {
       if (base!=='00' && !supported.has(base)) break;
@@ -269,17 +400,20 @@ const TT = (() => {
     const head='source,utc,elapsed_ms,pid_hex,channel,value,unit,data_hex';
     return [head,...rows.map(r=>r.join(','))].join('\r\n')+'\r\n';
   }
-  return {channels,first,byPid,profile,decode,allow,allowInfo,inspectAdapter,parse,bitmap,discover,fresh,pressure,toCSV};
+  return {channels,extra,supportsExtras,first,byPid,profile,decode,allow,allowInfo,inspectAdapter,allowFaults,parseFaults,readFaults,
+    parse,bitmap,discover,fresh,pressure,toCSV};
 })();
 if (typeof module!=='undefined') module.exports=TT;
 </script>
 <script>'use strict';
 // A serial ELM link over one BLE service. No code runs until a manual connect.
 const createLink = (core, onEnd, mode='vehicle') => {
-  if (!['vehicle','inspect'].includes(mode)) throw new Error('Unknown adapter operation');
-  const allowedCommand=mode==='inspect' ? core.allowInfo : core.allow;
-  const services=[0xfff0,0x18f0,0xff12];
+  if (!['vehicle','ea888','inspect','faults'].includes(mode)) throw new Error('Unknown adapter operation');
+  const allowedCommand=mode==='inspect' ? core.allowInfo : mode==='faults' ? core.allowFaults : core.allow;
+  const ttOnly=mode==='faults' || mode==='ea888';
+  const services=ttOnly ? [0xfff0] : [0xfff0,0x18f0,0xff12];
   let device, rx, tx, pending, buffer='', closed=false;
+  let extrasEnabled=false;
   const decoder=new TextDecoder();
   function close(error=null) {
     if (closed) return;
@@ -307,7 +441,9 @@ const createLink = (core, onEnd, mode='vehicle') => {
     buffer='';
   }
   function ask(command) {
-    const data=new TextEncoder().encode(allowedCommand(command));
+    const line=mode==='ea888' && command==='ATI' ? core.allowInfo(command) : allowedCommand(command);
+    if (line.startsWith('22') && !extrasEnabled) throw new Error('EA888 readings unavailable for this session');
+    const data=new TextEncoder().encode(line);
     if (closed || pending || !tx) throw new Error('ELM link unavailable or busy');
     buffer='';
     return new Promise((resolve,reject)=>{
@@ -322,7 +458,9 @@ const createLink = (core, onEnd, mode='vehicle') => {
   const check=()=>{ if(closed) throw new Error('Stopped'); };
   async function connect(bluetooth) {
     if(!bluetooth) throw new Error('Web Bluetooth unavailable. Open this file in a supported Chrome context, or use the display separately.');
-    device=await bluetooth.requestDevice({acceptAllDevices:true,optionalServices:services});
+    device=await bluetooth.requestDevice(ttOnly
+      ? {filters:[{name:'OBDII-TT8S'}],optionalServices:services}
+      : {acceptAllDevices:true,optionalServices:services});
     check();
     device.addEventListener('gattserverdisconnected',lost);
     const gatt=await device.gatt.connect();
@@ -346,7 +484,11 @@ const createLink = (core, onEnd, mode='vehicle') => {
     rx.addEventListener('characteristicvaluechanged',receive);
     await rx.startNotifications();
     check();
-    return mode==='inspect' ? core.inspectAdapter(ask) : core.discover(ask);
+    if (mode==='faults') return core.readFaults(ask);
+    if (mode==='inspect') return core.inspectAdapter(ask);
+    if (mode==='ea888') extrasEnabled=core.supportsExtras((await ask('ATI')).trim());
+    const standard=await core.discover(ask);
+    return extrasEnabled ? standard.concat(core.extra) : standard;
   }
   return {connect,ask,close};
 };
@@ -363,16 +505,18 @@ async function pollTT(core, link, selected, isRunning, onSample, wait=ms=>new Pr
     const delay=item.due-clock();
     if(delay>0) await wait(delay);
     if(!isRunning()) break;
-    const reply=await link.ask('01'+c.pid);
+    const reply=await link.ask(c.req);
     if(!isRunning()) break;
     const data=core.parse(reply,c.pid);
+    // Optional EA888 replies never influence the standard engine connection check.
+    const extra=core.extra.includes(c);
     if(data) {
       item.fails=0;
-      consecutiveMisses=0;
+      if(!extra) consecutiveMisses=0;
       onSample(c,data);
     } else {
       item.fails++;
-      consecutiveMisses++;
+      if(!extra) consecutiveMisses++;
       if(consecutiveMisses>=4 || (item.fails>=3 && core.first.includes(c)))
         throw new Error('Engine data stopped. Check ignition and the 7E8 response format.');
     }
@@ -390,7 +534,9 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
   const detail=[['map','Manifold absolute','kPa'],['baro','Atmospheric pressure','kPa'],
     ['timing','Timing advance','°'],['load','Calculated load','%'],['throttle','Throttle position','%'],
     ['stft','Short fuel trim · B1','%'],['ltft','Long fuel trim · B1','%'],['voltage','ECU voltage','V']];
-  for (const [container,group] of [['hero',hero],['list',detail]]) {
+  const extra=TT.extra.map(c=>[c.key,c.label,c.unit==='C'?'°C':c.unit]);
+  const channels=TT.channels.concat(TT.extra);
+  for (const [container,group] of [['hero',hero],['list',detail],['extraList',extra]]) {
     for (const [key,label,unit] of group) {
       const div=document.createElement('div');
       div.className=container==='hero'?'tile':'row';
@@ -421,13 +567,25 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     }
   }
   let samples={}, counts={}, rows=[], state='preview', source='demo';
-  let start=0, duration=0, link=null, inspection=null, demoTimer=null, unsaved=false;
+  let sessionChannels=TT.channels;
+  let start=0, duration=0, link=null, inspection=null, faultScan=null, demoTimer=null, unsaved=false;
+  const faultHint=$('faultHint').textContent;
   const now=()=>performance.now();
   const running=()=>['live','pairing','demo'].includes(state);
-  const ready=()=>TT.channels.filter(c=>(counts[c.pid]||0)>=2);
+  const ready=()=>sessionChannels.filter(c=>(counts[c.pid]||0)>=2);
   function show(message,kind='') {
     $('notice').textContent=message;
     $('notice').className='hint '+kind;
+  }
+  function updateControls() {
+    $('connect').disabled=!!(inspection || faultScan);
+    $('demo').disabled=!!(inspection || faultScan || link) || ['pairing','live'].includes(state);
+    $('inspect').disabled=running() || !!faultScan;
+    $('faultCheck').disabled=running() || !!inspection;
+    $('extras').disabled=running() || !!inspection || !!faultScan;
+    $('faultHint').textContent=$('faultCheck').disabled
+      ? 'Finish the current session before checking codes. Your session log will stay available.'
+      : faultHint;
   }
   function setState(s,notice,kind='') {
     state=s;
@@ -435,8 +593,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     $('mode').className='status '+(kind || (s==='live'?'live':s==='stopped'?'idle':''));
     $('mode').textContent=labels[s];
     $('connect').textContent=(s==='pairing'||s==='live')?'Disconnect':'Connect to car';
-    $('inspect').disabled=running();
-    $('demo').disabled=(s==='pairing'||s==='live');
+    updateControls();
     $('demo').textContent=s==='demo'?'Stop demo':'Run demo';
     show(notice,kind);
     render();
@@ -452,12 +609,12 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     display('rpm',rpm);display('speed',read('speed'));
     $('progress').setAttribute('d',arc(Math.min(8,(rpm??0)/1000)));
     $('dialDesc').textContent=$('mode').textContent+' · '+$('rpm').textContent+' rpm · '+$('speed').textContent+' km/h';
-    for(const [key] of [...hero,...detail]) {
+    for(const [key] of [...hero,...detail,...extra]) {
       if(key==='boost') display(key,TT.pressure(samples,time),2);
       else if(key==='voltage') display(key,read(key)===null?null:read(key)/1000,2);
       else display(key,read(key),['timing','load','throttle','stft','ltft'].includes(key)?1:0);
     }
-    $('available').textContent=state==='preview'?'Sample':Object.keys(counts).length+' / '+TT.channels.length+' seen';
+    $('available').textContent=state==='preview'?'Sample':Object.keys(counts).length+' / '+sessionChannels.length+' seen';
     $('session').textContent=state==='preview'?'Session log':source==='demo'?'Demo log':'Adapter log';
     $('info').textContent=rows.length?Math.floor(duration/60000)+'m '+Math.floor(duration/1000%60)+'s  ·  '+rows.length+' samples':'No samples recorded';
     $('csv').disabled=!rows.length;
@@ -469,7 +626,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     if(preview) return;
     counts[c.pid]=(counts[c.pid]||0)+1;
     const hex=data.map(n=>n.toString(16).padStart(2,'0').toUpperCase()).join('');
-    rows.push([source,new Date().toISOString(),Math.round(time-start),'0x01'+c.pid,c.key,+value.toFixed(4),c.unit,'0x'+hex]);
+    rows.push([source,new Date().toISOString(),Math.round(time-start),'0x'+c.req,c.key,+value.toFixed(4),c.unit,'0x'+hex]);
     unsaved=true;
     if(rows.length>=60000) stop('Log full. Save CSV to keep these readings.');
   }
@@ -479,10 +636,13 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     const values=[rpm*4,131,137,77,60+Math.round(24*wave),84+Math.round(52*wave),
       118+Math.round(72*wave),13900+Math.round(50*wave),140+Math.round(80*wave),101,
       146+Math.round(16*wave),125+Math.round(5*wave),130];
-    TT.channels.forEach((c,i)=>{
+    // Synthetic ECU words use the same decoders as live samples, including signed charge air.
+    const words={turbo:16000+Math.round(10000*wave),charge:-16384+Math.round(2300*wave),
+      egt:12500+Math.round(3500*wave)};
+    (preview?channels:sessionChannels).forEach((c,i)=>{
       if (!preview && state!=='demo') return;
-      const n=values[i];
-      record(c,c.len===2?[n>>8,n&255]:[n],preview);
+      const n=values[i]??words[c.key];
+      record(c,c.len===2?[(n>>8)&255,n&255]:[n],preview);
     });
   }
   function reset(next) {
@@ -490,6 +650,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     if (demoTimer!==null) clearInterval(demoTimer);
     $('report').hidden=true;
     demoTimer=null;
+    sessionChannels=$('extras').checked?channels:TT.channels;
     start=now();duration=0;source=next;rows=[];counts={};samples={};unsaved=false;
     return true;
   }
@@ -511,16 +672,13 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     $('report').className=error?'error':'';
     $('report').textContent=message;
     $('inspect').textContent='Check adapter only';
-    $('connect').disabled=false;
-    $('demo').disabled=false;
+    updateControls();
   }
   $('inspect').onclick=async()=>{
-    if (running()) return;
+    if (running() || faultScan) return;
     if (inspection) return endInspection('Adapter check cancelled.');
     if (!navigator.bluetooth || !window.isSecureContext)
       return endInspection('Bluetooth unavailable here. Open the saved page in a supported Chrome context.',true);
-    $('connect').disabled=true;
-    $('demo').disabled=true;
     $('inspect').textContent='Cancel check';
     $('report').hidden=false;
     $('report').className='';
@@ -529,6 +687,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
       if (inspection===active) endInspection(err?.message||'Adapter disconnected.',true);
     },'inspect');
     inspection=active;
+    updateControls();
     try {
       const result=await active.connect(navigator.bluetooth);
       if (inspection!==active) return;
@@ -539,7 +698,60 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
         endInspection(err.name==='NotFoundError'?'No adapter selected.':err.message,true);
     }
   };
+  function faultStatus(message,error=false) {
+    $('faultReport').textContent=message;
+    $('faultReport').className=error?'error':'';
+    $('faultReport').hidden=false;
+  }
+  function finishFaultCheck(message,error=false) {
+    const old=faultScan;
+    faultScan=null;
+    old?.close();
+    $('faultCheck').textContent='Read engine codes';
+    faultStatus(message,error);
+    updateControls();
+  }
+  $('faultCheck').onclick=async()=>{
+    if (running() || inspection) return;
+    if (faultScan) return finishFaultCheck('Engine check cancelled.');
+    $('faultList').hidden=true;
+    if (!navigator.bluetooth || !window.isSecureContext)
+      return faultStatus('Bluetooth unavailable here. Use a supported Chrome browser in a secure context.',true);
+    const active=createLink(TT,err=>{
+      if (faultScan===active) finishFaultCheck(err?.message||'Adapter disconnected.',true);
+    },'faults');
+    faultScan=active;
+    updateControls();
+    $('faultCheck').textContent='Cancel check';
+    faultStatus('Select OBDII-TT8S. The adapter will disconnect after reading the engine codes.');
+    try {
+      const result=await active.connect(navigator.bluetooth);
+      if (faultScan!==active) return;
+      if (state==='preview') {
+        // Keep real fault results separate from the instrument preview.
+        samples={};
+        source='live';
+        setState('stopped','The engine code check has finished. See the results below.');
+      }
+      for (const [i,id] of ['stored','pending','permanent'].entries()) {
+        const codes=result[i];
+        $(id).textContent=codes===null?'Unavailable':codes.length?codes.join(' '):'None reported';
+        $(id).className=codes===null?'missing':codes.length?'codes':'';
+      }
+      $('faultList').hidden=false;
+      const stamp='OBDII-TT8S · '+new Date().toLocaleTimeString()+' · Engine ECU only · Disconnected.';
+      if (result.every(codes=>codes===null))
+        finishFaultCheck(stamp+' No valid replies. Check the ignition and adapter connection.',true);
+      else if (result.includes(null))
+        finishFaultCheck(stamp+' Some categories returned no valid reply or are unsupported.');
+      else finishFaultCheck(stamp+' No codes were cleared.');
+    } catch(err) {
+      if (faultScan===active)
+        finishFaultCheck(err.name==='NotFoundError'?'No adapter selected.':err.message,true);
+    }
+  };
   $('demo').onclick=()=>{
+    if (inspection || faultScan) return;
     if(state==='demo') return stop('Demo stopped. You can save the simulated CSV below.');
     if(!reset('demo')) return;
     setState('demo','Simulated data only. No Bluetooth connection or vehicle requests.');
@@ -547,19 +759,27 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     demoTimer=setInterval(demo,400);
   };
   $('connect').onclick=async()=>{
+    if (inspection || faultScan) return;
     if(link) return stop('Disconnected. Save your readings below before closing.');
     if (!navigator.bluetooth || !window.isSecureContext)
       return show('Bluetooth unavailable here. Use a supported Chrome browser in a secure context, or try the demo.','error');
     if(!reset('live')) return;
-    setState('pairing','Choose your BLE ELM327 adapter only. Keep the car parked.');
+    const includeExtras=$('extras').checked;
+    setState('pairing',includeExtras?'Choose OBDII-TT8S. Keep the car parked.':'Choose your BLE ELM327 adapter only. Keep the car parked.');
     const active=createLink(TT,error=>{
       if(link===active) stop(error?.message||'Disconnected.',error?'error':'');
-    });
+    },includeExtras?'ea888':'vehicle');
     link=active;
     try {
       const selected=await active.connect(navigator.bluetooth);
       if(link!==active) return;
-      setState('live',selected.length+' channels advertised. Wait for actual readings before saving the profile.');
+      const standard=selected.filter(c=>TT.channels.includes(c)).length;
+      let note='Wait for readings before saving the profile.';
+      if(includeExtras && selected.length===standard) {
+        sessionChannels=TT.channels;
+        note='Standard readings only. EA888 needs TT8S BLE 2.1 or later.';
+      } else if(includeExtras) note='Trying three additional EA888 readings.';
+      setState('live',standard+' standard channels advertised. '+note);
       await pollTT(TT,active,selected,()=>link===active,record);
     } catch(err) {
       if(link===active) stop(err.name==='NotFoundError'?'Adapter selection cancelled or no compatible device found.':err.message,'error');
@@ -588,6 +808,7 @@ if (typeof module!=='undefined') module.exports={createLink,pollTT};
     if(source==='live' && unsaved) { event.preventDefault(); event.returnValue=true; }
   });
   window.addEventListener('pagehide',()=>{
+    if(faultScan) finishFaultCheck('Engine check stopped.');
     if(inspection) endInspection('Adapter check stopped.');
     if(running()) stop('Paused. Reconnect to start again.');
   });

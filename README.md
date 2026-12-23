@@ -2,26 +2,31 @@
 
 2015 TT quattro · 2.0 TFSI CHHC · six-speed DQ250 · one 1.85″ round screen
 
-This is a companion project for the seller's ESP32-C3 OBD adapter and the ESP32-S3 display. It keeps the upstream gauge firmware separate. The profiles and browser tool use **read-only Mode 01 engine requests**. They send diagnostic queries, so this is active polling. They never clear faults, code modules, adapt the gearbox or write ECU software.
+**Display** · [P1 Performance](firmware/performance/README.md) adds all 13 CHHC fields and calculated boost to the row selectors. From **SYSTEM**, swipe **right** for **BOOST** and tap for **IGNITION**. The tyre page and tyre pairing option are gone. The screen retains [180° rotation and Continuum 06](firmware/rotation/README.md). The adapter still runs TT8S BLE 2.0.
+
+**TT8S BLE 2.1** adds optional turbo speed, post-catalyst exhaust gas temperature and charge-air temperature. Open [TT8S.html](TT8S.html), check **Include in session** under **EA888 · Experimental**, then choose **Run demo** for 16 simulated readings. See [the 2.1 guide](docs/ea888.md) for live logging and the [U2 display preview](firmware/unbranded/preview/u2.png). The three new readings still need checking on this TT.
+
+This is a companion project for the seller's ESP32-C3 OBD adapter and the ESP32-S3 display. Standard live data uses Mode 01. The EA888 option adds three fixed read-only service 22 requests. **Read engine codes** in [TT8S.html](TT8S.html) checks stored, pending and permanent engine codes separately using Modes 03, 07 and 0A. These functions never clear faults, code modules, adapt the gearbox or write ECU software. The wireless updater changes only the C3 dongle.
 
 ## Start here
 
 1. Download **[TT8S.html](TT8S.html)** and open the saved file in a browser. Select **Run demo**. The example readings are synthetic. Select **Stop demo** and **Save CSV** to inspect the format. No install, login or network is needed for this test.
 2. Review the [C3 board details and bench check](docs/adapter.md). If the seller confirms USB-only operation, leave the C3 unplugged from the car and choose **Check adapter only**. The page reads the adapter ID and current protocol via Bluetooth, then disconnects. Confirm the adapter supports ELM327 BLE protocol 6 before following the [in-car checklist](docs/bring-up.md).
-3. Start with the display as delivered. If it supports SkyGauge vehicle imports, use **[TT 8S First Check](profiles/tt8s-first.vehicle.json)** for RPM and coolant. Import and activation are separate steps on the display. This file is a configuration, never a flash image.
+3. On this kit, keep **TT 8S CHHC** selected. For an unconfigured display that supports SkyGauge vehicle imports, **[TT 8S First Check](profiles/tt8s-first.vehicle.json)** requests only RPM and coolant. Import and activation are separate steps on the display. This file is a configuration, never a flash image.
 4. To log on a phone or computer, disconnect the display from the adapter and use **Connect to car** in the saved page. Live mode selects protocol 6 on the adapter and requires Web Bluetooth. Save the CSV and the automatically matched profile after readings stabilize. Check them before relying on them.
 
-**Status** · Host-tested profiles and simulated Bluetooth. The [C3 map](hardware/obd-c3.json) records the seller's hardware specifications. The 1 Mbps listing is separate from the 500 kbit/s selected for the TT. The installed firmware, USB-only power, actual board revisions and readings on this car remain unverified. There is no prebuilt flash image here.
+**Current vehicle profile** · The owner confirmed CLT and RPM with First Check. The display now runs [TT 8S CHHC](docs/usb-bench.md#chhc-profile-activation), verified by USB readback after reboot. See [choosing rows](docs/bring-up.md#when-only-some-rows-work-on-the-round-gauge) to show more readings. The additional channels, board termination and sensor accuracy still need in-car checks.
 
 ## Choose a profile
 
 | Profile | Use | Requests |
 | --- | --- | --- |
 | [First Check](profiles/tt8s-first.vehicle.json) | Confirm the engine connection | RPM, coolant |
-| Matched | Preferred after a live test. **Save gauge profile** generates it locally | Only advertised channels with at least two valid responses, including RPM and coolant |
-| [CHHC extended](profiles/tt8s-extended.vehicle.json) | Reference template for all candidate channels | 13 standard engine PIDs, some optional |
+| Matched | Preferred after a live test. **Save gauge profile** generates it locally | At least two valid replies per channel, including RPM and coolant. EA888 requests are included only if enabled and answered twice |
+| [CHHC extended](profiles/tt8s-extended.vehicle.json) | Standard engine readings | 13 Mode 01 PIDs, some optional |
+| [EA888 test](profiles/tt8s-ea888.vehicle.json) | Optional BLE 2.1 test with U2 display | All 13 Extended channels plus the three experimental readings |
 
-All three disable automatic generic signal inheritance. They assume ISO 15765-4, 11-bit 500 kbit/s, engine request header `7E0`. Each profile also includes a `0100` connection check. The dashboard expects `7E8` replies. We still need to verify those settings on the actual car.
+All profiles disable automatic generic signal inheritance. They assume ISO 15765-4, 11-bit 500 kbit/s, engine request header `7E0`. Each profile also includes a `0100` connection check. The dashboard expects `7E8` replies. We still need to verify those settings on the actual car.
 
 ## What the numbers mean
 

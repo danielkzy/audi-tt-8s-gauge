@@ -47,20 +47,47 @@
   </section>
 </section>
 </div>
+<section class="panel ea888" aria-labelledby="eaTitle">
+  <div class="section-head">
+    <h2 id="eaTitle">EA888 · Experimental</h2>
+    <label><input type="checkbox" id="extras" aria-describedby="eaHint" autocomplete="off">Include in session</label>
+  </div>
+  <div id="extraList"></div>
+  <p id="eaHint">Live readings require TT8S BLE 2.1. Exhaust gas refers to the post-catalyst value. Check all three readings against a reference on this car.</p>
+</section>
 <section class="panel records">
   <div><h2 id="session">Session log</h2><p id="info">No samples recorded</p></div>
   <div class="exports"><button id="csv" disabled>Save CSV</button><button id="matched" disabled>Save gauge profile</button></div>
+</section>
+<section class="panel faults" aria-labelledby="fault-title">
+  <div class="records">
+    <div>
+      <h2 id="fault-title">Engine fault codes</h2>
+      <p id="faultHint">Park, switch on the ignition and turn off the round display. This check never clears codes.</p>
+    </div>
+    <button id="faultCheck" aria-describedby="faultHint">Read engine codes</button>
+  </div>
+  <div aria-live="polite" aria-atomic="true">
+    <dl id="faultList" hidden>
+      <div><dt>Stored</dt><dd id="stored"></dd></div>
+      <div><dt>Pending</dt><dd id="pending"></dd></div>
+      <div><dt>Permanent</dt><dd id="permanent"></dd></div>
+    </dl>
+    <p id="faultReport" hidden></p>
+  </div>
 </section>
 <details>
 <summary>Set up the adapter and save readings</summary>
 <p>For a bench check, leave the adapter out of the car and first confirm that it supports USB-only power. Select Check adapter only to read the Bluetooth adapter ID and protocol. This check leaves the settings alone, sends no engine requests and disconnects. A reported protocol is not a live vehicle test.</p>
 <p>Connect to car selects protocol 6, which some adapters remember. Confirm the firmware supports 11-bit CAN at 500 kbps first. Keep the TVS protection fitted. Do not power the adapter from both USB and the car unless the seller confirms this is supported.</p>
-<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool reads standard engine data. It does not clear codes or change vehicle settings.</p>
+<p>Use a compatible BLE ELM327 adapter with the ignition on and your car parked. Close other OBD apps and power off the round display. Choose only your own OBD adapter. This tool does not clear codes or change vehicle settings.</p>
+<p>To try the three EA888 readings, check Include in session before starting a demo or connecting to OBDII-TT8S. Charge air refers to the compressor outlet and exhaust gas to the area after the catalytic converter. The ECU may calculate these values. Their meanings and scales still need verification on this TT. Older firmware continues with standard readings only.</p>
+<p>For a separate fault check, stop logging and select Read engine codes. Choose OBDII-TT8S with TT8S BLE 2.x firmware. The page checks emissions-related codes from the engine ECU and disconnects. Other modules are outside this check. “Unavailable” means the ECU did not return a complete, valid reply for that category. Save a screenshot to keep the codes. The sample CSV contains only sensor readings.</p>
 <p>Bluetooth requires a supported secure browser context. If your Android file viewer blocks it, try Chrome. The gauge works separately. Keep this page in the foreground. Stop and save before closing. All readings stay on your device.</p>
 <p>Save gauge profile becomes available after two successful live samples each of RPM and coolant. Wait for the remaining channels, then save to include any with two or more samples. The demo cannot create a detected profile. Confirm your gauge supports SkyGauge vehicle imports first.</p>
 <p>Manifold pressure relative to atmosphere uses two fresh sensors. Vacuum is negative. A dash means unavailable, stale or out of range. Timing advance is a standard reading and cannot identify individual cylinder knock corrections. ECU voltage is measured at the module.</p>
 </details>
-<footer>READ-ONLY &nbsp; / &nbsp; MODE 01 <span>TT 8S &nbsp;·&nbsp; v0.2</span></footer>
+<footer>READ-ONLY &nbsp; / &nbsp; 01 · 03 · 07 · 0A · 22 <span>TT 8S &nbsp;·&nbsp; v0.4</span></footer>
 </main>
 <script>/*core.js*/</script>
 <script>/*ble.js*/</script>

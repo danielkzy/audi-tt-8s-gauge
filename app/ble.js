@@ -1,10 +1,12 @@
 'use strict';
 // A serial ELM link over one BLE service. No code runs until a manual connect.
 const createLink = (core, onEnd, mode='vehicle') => {
-  if (!['vehicle','inspect'].includes(mode)) throw new Error('Unknown adapter operation');
-  const allowedCommand=mode==='inspect' ? core.allowInfo : core.allow;
-  const services=[0xfff0,0x18f0,0xff12];
+  if (!['vehicle','ea888','inspect','faults'].includes(mode)) throw new Error('Unknown adapter operation');
+  const allowedCommand=mode==='inspect' ? core.allowInfo : mode==='faults' ? core.allowFaults : core.allow;
+  const ttOnly=mode==='faults' || mode==='ea888';
+  const services=ttOnly ? [0xfff0] : [0xfff0,0x18f0,0xff12];
   let device, rx, tx, pending, buffer='', closed=false;
+  let extrasEnabled=false;
   const decoder=new TextDecoder();
   function close(error=null) {
     if (closed) return;
@@ -32,7 +34,9 @@ const createLink = (core, onEnd, mode='vehicle') => {
     buffer='';
   }
   function ask(command) {
-    const data=new TextEncoder().encode(allowedCommand(command));
+    const line=mode==='ea888' && command==='ATI' ? core.allowInfo(command) : allowedCommand(command);
+    if (line.startsWith('22') && !extrasEnabled) throw new Error('EA888 readings unavailable for this session');
+    const data=new TextEncoder().encode(line);
     if (closed || pending || !tx) throw new Error('ELM link unavailable or busy');
     buffer='';
     return new Promise((resolve,reject)=>{
@@ -47,7 +51,9 @@ const createLink = (core, onEnd, mode='vehicle') => {
   const check=()=>{ if(closed) throw new Error('Stopped'); };
   async function connect(bluetooth) {
     if(!bluetooth) throw new Error('Web Bluetooth unavailable. Open this file in a supported Chrome context, or use the display separately.');
-    device=await bluetooth.requestDevice({acceptAllDevices:true,optionalServices:services});
+    device=await bluetooth.requestDevice(ttOnly
+      ? {filters:[{name:'OBDII-TT8S'}],optionalServices:services}
+      : {acceptAllDevices:true,optionalServices:services});
     check();
     device.addEventListener('gattserverdisconnected',lost);
     const gatt=await device.gatt.connect();
@@ -71,7 +77,11 @@ const createLink = (core, onEnd, mode='vehicle') => {
     rx.addEventListener('characteristicvaluechanged',receive);
     await rx.startNotifications();
     check();
-    return mode==='inspect' ? core.inspectAdapter(ask) : core.discover(ask);
+    if (mode==='faults') return core.readFaults(ask);
+    if (mode==='inspect') return core.inspectAdapter(ask);
+    if (mode==='ea888') extrasEnabled=core.supportsExtras((await ask('ATI')).trim());
+    const standard=await core.discover(ask);
+    return extrasEnabled ? standard.concat(core.extra) : standard;
   }
   return {connect,ask,close};
 };
@@ -88,16 +98,18 @@ async function pollTT(core, link, selected, isRunning, onSample, wait=ms=>new Pr
     const delay=item.due-clock();
     if(delay>0) await wait(delay);
     if(!isRunning()) break;
-    const reply=await link.ask('01'+c.pid);
+    const reply=await link.ask(c.req);
     if(!isRunning()) break;
     const data=core.parse(reply,c.pid);
+    // Optional EA888 replies never influence the standard engine connection check.
+    const extra=core.extra.includes(c);
     if(data) {
       item.fails=0;
-      consecutiveMisses=0;
+      if(!extra) consecutiveMisses=0;
       onSample(c,data);
     } else {
       item.fails++;
-      consecutiveMisses++;
+      if(!extra) consecutiveMisses++;
       if(consecutiveMisses>=4 || (item.fails>=3 && core.first.includes(c)))
         throw new Error('Engine data stopped. Check ignition and the 7E8 response format.');
     }

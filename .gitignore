@@ -8,6 +8,7 @@
 .env
 .env.*
 *.csv
+!/firmware/tt8s-c3/partitions.csv
 *.log
 *.bin
 *.elf
@@ -22,6 +23,8 @@
 [Oo][Bb][Dd][Cc]3.*
 **/__pycache__/
 .venv/
+.pio/
+firmware/tt8s-c3/sdkconfig.tt8s-c3*
 .DS_Store
 Thumbs.db
 .idea/

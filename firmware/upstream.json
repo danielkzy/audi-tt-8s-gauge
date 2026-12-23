@@ -4,5 +4,6 @@
   "esp_idf": "5.5.3",
   "target": "esp32s3",
   "board": "V3_NEW",
-  "status": "Seller recommendation, pending hardware verification"
+  "status": "Built and installed for this HW3 kit. Owner confirmed display and touch. First Check selected, vehicle validation pending.",
+  "default_adapter_patch": "tt8s-name.patch"
 }

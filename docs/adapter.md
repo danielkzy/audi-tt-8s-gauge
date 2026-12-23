@@ -1,5 +1,7 @@
 # ESP32-C3 adapter · bench check
 
+For the owner's configured kit, start with the [USB bench record](usb-bench.md). The procedure below is for identifying an unmodified adapter.
+
 [Board mapping](../hardware/obd-c3.json) comes from the owner's copy of the seller's specification. Unknown values stay null. This mapping describes the OBD adapter only. Use the separate [V3 settings](../firmware/sdkconfig.tt-v3) for the ESP32-S3 screen. The original seller attachment remains outside version control.
 
 ## What the hardware tells us

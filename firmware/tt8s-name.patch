@@ -1,0 +1,13 @@
+diff --git a/main/bsp_obd_dsp/nvs_storage.c b/main/bsp_obd_dsp/nvs_storage.c
+index 81a8adc..152652b 100644
+--- a/main/bsp_obd_dsp/nvs_storage.c
++++ b/main/bsp_obd_dsp/nvs_storage.c
+@@ -27,7 +27,7 @@ static nvs_user_cfg_t s_cfg =   {
+                         .theme_cfg.theme = 0,// UI theme index (0=DEFAULT, registry in ui_theme.c)
+                         .theme_cfg.user_theme_domiant_color = COLOR_DOMIANT_PINK,// legacy, unused (kept for struct layout)
+                         .theme_cfg.user_theme_secondary_color = COLOR_SECONDARY_PINK,// legacy, unused
+-                        .ble_device_name = "", // empty = use default "OBDII"
++                        .ble_device_name = "OBDII-TT8S", // default adapter for this TT build
+                         .brightness_day = 100,
+                         .temp_display_map = NVS_TEMP_MAP_DEFAULT, // CLT, IAT, OIL
+                         .info_display_map = NVS_INFO_MAP_DEFAULT, // CLT, OIL, LOAD, TPS, IAT
